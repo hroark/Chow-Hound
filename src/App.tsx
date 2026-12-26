@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
 import { Navigate, NavLink, Route, Routes } from 'react-router-dom'
 import { AuthProvider, useAuth } from './auth/AuthProvider.tsx'
+import { BrandLogo } from './components/BrandLogo.tsx'
 import { readConfig } from './lib/config.ts'
+import { applyTheme } from './lib/theme.ts'
 import { AccountPage } from './pages/AccountPage.tsx'
 import { AdminPage } from './pages/AdminPage.tsx'
 import { HistoryPage } from './pages/HistoryPage.tsx'
@@ -23,9 +25,14 @@ export default function App() {
 }
 
 function ConfigNeeded() {
+  useEffect(() => {
+    applyTheme('member')
+  }, [])
+
   return (
     <div className="center-screen">
       <div className="card stack">
+        <BrandLogo />
         <h1 className="brand">Chow Hound</h1>
         <p>This build is ready for a Supabase project. Set these environment variables, then reload:</p>
         <p><code>VITE_SUPABASE_URL</code></p>
@@ -39,6 +46,7 @@ function ConfigNeeded() {
 function Gate() {
   const { loading, setupNeeded, session, profile } = useAuth()
   const [offline, setOffline] = useState(!navigator.onLine)
+  const isAdmin = Boolean(profile?.is_admin)
 
   useEffect(() => {
     const on = () => setOffline(false)
@@ -51,16 +59,35 @@ function Gate() {
     }
   }, [])
 
-  if (loading) return <div className="center-screen"><p>Loading Chow Hound…</p></div>
+  useEffect(() => {
+    applyTheme(isAdmin ? 'admin' : 'member')
+  }, [isAdmin])
+
+  if (loading) {
+    return (
+      <div className="center-screen">
+        <div className="stack brand-loading">
+          <BrandLogo />
+          <p>Loading Chow Hound…</p>
+        </div>
+      </div>
+    )
+  }
   if (setupNeeded) return <SetupPage />
   if (!session || !profile) return <SignInPage />
 
   return (
-    <div className="app-shell">
+    <div className={isAdmin ? 'app-shell theme-admin' : 'app-shell'}>
       {offline ? <div className="banner offline">You are offline. Meal, vote, history, and messages need a network connection.</div> : null}
       <header className="topbar">
-        <h1 className="brand">Chow Hound</h1>
-        <div className="who">{profile.display_name}</div>
+        <div className="brand-lockup">
+          <BrandLogo size="header" />
+          <h1 className="brand visually-hidden">Chow Hound</h1>
+        </div>
+        <div className="who">
+          {profile.display_name}
+          {isAdmin ? <span className="role-pill">Admin</span> : null}
+        </div>
       </header>
       <nav className="nav">
         <NavLink to="/" end>Meals</NavLink>
@@ -69,7 +96,7 @@ function Gate() {
         <NavLink to="/messages">Talk</NavLink>
         <NavLink to="/suggestions">Suggest</NavLink>
         <NavLink to="/account">Account</NavLink>
-        {profile.is_admin ? <NavLink to="/admin">Admin</NavLink> : null}
+        {isAdmin ? <NavLink to="/admin">Admin</NavLink> : null}
       </nav>
       <main>
         <Routes>

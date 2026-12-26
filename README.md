@@ -4,7 +4,7 @@ Household app for deciding meals, talking about them, voting, and remembering wh
 
 Phase 1 is a React PWA. Cloudflare will host the built frontend later. Supabase is the database, auth, storage, and Edge Functions. Firebase is not used.
 
-Patrick will supply logos when the app is ready for them. Until then the app uses the text name **Chow Hound**.
+The main logo is `src/shared/Saucy Chow Hound Chef Logo.png`. The app badge is `src/shared/Saucy Chow Hound Chef Badge.png`, used for the favicon and PWA icons. Member screens keep the cream and terracotta theme. The admin login uses a pink and purple theme.
 
 ## What Phase 1 includes
 
