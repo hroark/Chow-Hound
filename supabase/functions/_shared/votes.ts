@@ -1,5 +1,5 @@
 import type { SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2.112.4'
-import { completeBallots, scoreVote, shouldCloseSession, type Ballot, type Score } from '../../../src/shared/vote.ts'
+import { completeBallots, scoreVote, shouldCloseSession, type Ballot, type Score } from './vote.ts'
 import { notifyUsers } from './notify.ts'
 
 export async function closeSession(admin: SupabaseClient, sessionId: string) {

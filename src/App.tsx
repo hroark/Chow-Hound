@@ -36,8 +36,8 @@ function ConfigNeeded() {
         <h1 className="brand">Chow Hound</h1>
         <p>This build is ready for a Supabase project. Set these environment variables, then reload:</p>
         <p><code>VITE_SUPABASE_URL</code></p>
-        <p><code>VITE_SUPABASE_ANON_KEY</code></p>
-        <p className="muted">Web Push also needs <code>VITE_VAPID_PUBLIC_KEY</code> in the frontend and VAPID keys in Edge Functions. Do not put the service role key in the browser.</p>
+        <p><code>VITE_SUPABASE_PUBLISHABLE_KEY</code></p>
+        <p className="muted">If the dashboard still shows a legacy anon key, <code>VITE_SUPABASE_ANON_KEY</code> also works. Web Push also needs <code>VITE_VAPID_PUBLIC_KEY</code> in the frontend and VAPID keys in Edge Functions. Do not put a secret or service role key in the browser.</p>
       </div>
     </div>
   )

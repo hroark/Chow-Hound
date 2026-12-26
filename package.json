@@ -9,7 +9,9 @@
     "lint": "oxlint",
     "preview": "vite preview",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "supabase:link": "supabase link",
+    "supabase:deploy": "supabase functions deploy"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.112.4",
