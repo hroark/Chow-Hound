@@ -1,0 +1,89 @@
+import { useEffect, useState } from 'react'
+import { Navigate, NavLink, Route, Routes } from 'react-router-dom'
+import { AuthProvider, useAuth } from './auth/AuthProvider.tsx'
+import { readConfig } from './lib/config.ts'
+import { AccountPage } from './pages/AccountPage.tsx'
+import { AdminPage } from './pages/AdminPage.tsx'
+import { HistoryPage } from './pages/HistoryPage.tsx'
+import { MealDetailPage } from './pages/MealDetailPage.tsx'
+import { MealsPage } from './pages/MealsPage.tsx'
+import { MessagesPage } from './pages/MessagesPage.tsx'
+import { SetupPage } from './pages/SetupPage.tsx'
+import { SignInPage } from './pages/SignInPage.tsx'
+import { SuggestionsPage } from './pages/SuggestionsPage.tsx'
+import { VotePage } from './pages/VotePage.tsx'
+
+export default function App() {
+  if (!readConfig()) return <ConfigNeeded />
+  return (
+    <AuthProvider>
+      <Gate />
+    </AuthProvider>
+  )
+}
+
+function ConfigNeeded() {
+  return (
+    <div className="center-screen">
+      <div className="card stack">
+        <h1 className="brand">Chow Hound</h1>
+        <p>This build is ready for a Supabase project. Set these environment variables, then reload:</p>
+        <p><code>VITE_SUPABASE_URL</code></p>
+        <p><code>VITE_SUPABASE_ANON_KEY</code></p>
+        <p className="muted">Web Push also needs <code>VITE_VAPID_PUBLIC_KEY</code> in the frontend and VAPID keys in Edge Functions. Do not put the service role key in the browser.</p>
+      </div>
+    </div>
+  )
+}
+
+function Gate() {
+  const { loading, setupNeeded, session, profile } = useAuth()
+  const [offline, setOffline] = useState(!navigator.onLine)
+
+  useEffect(() => {
+    const on = () => setOffline(false)
+    const off = () => setOffline(true)
+    window.addEventListener('online', on)
+    window.addEventListener('offline', off)
+    return () => {
+      window.removeEventListener('online', on)
+      window.removeEventListener('offline', off)
+    }
+  }, [])
+
+  if (loading) return <div className="center-screen"><p>Loading Chow Hound…</p></div>
+  if (setupNeeded) return <SetupPage />
+  if (!session || !profile) return <SignInPage />
+
+  return (
+    <div className="app-shell">
+      {offline ? <div className="banner offline">You are offline. Meal, vote, history, and messages need a network connection.</div> : null}
+      <header className="topbar">
+        <h1 className="brand">Chow Hound</h1>
+        <div className="who">{profile.display_name}</div>
+      </header>
+      <nav className="nav">
+        <NavLink to="/" end>Meals</NavLink>
+        <NavLink to="/vote">Vote</NavLink>
+        <NavLink to="/history">History</NavLink>
+        <NavLink to="/messages">Talk</NavLink>
+        <NavLink to="/suggestions">Suggest</NavLink>
+        <NavLink to="/account">Account</NavLink>
+        {profile.is_admin ? <NavLink to="/admin">Admin</NavLink> : null}
+      </nav>
+      <main>
+        <Routes>
+          <Route path="/" element={<MealsPage />} />
+          <Route path="/meals/:id" element={<MealDetailPage />} />
+          <Route path="/vote" element={<VotePage />} />
+          <Route path="/history" element={<HistoryPage />} />
+          <Route path="/messages" element={<MessagesPage />} />
+          <Route path="/suggestions" element={<SuggestionsPage />} />
+          <Route path="/account" element={<AccountPage />} />
+          <Route path="/admin" element={<AdminPage />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </main>
+    </div>
+  )
+}

@@ -1,0 +1,11 @@
+# Local/project config for the Supabase CLI. Secrets stay in the host environment.
+project_id = "chow-hound"
+
+[functions.vote-tick]
+verify_jwt = false
+
+[functions.setup-status]
+verify_jwt = false
+
+[functions.bootstrap]
+verify_jwt = false
