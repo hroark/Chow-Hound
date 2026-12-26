@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { BrandLogo } from '../components/BrandLogo.tsx'
 import { invokeFunction } from '../lib/supabase.ts'
 import { useAuth } from '../auth/AuthProvider.tsx'
 
@@ -29,6 +30,7 @@ export function SetupPage() {
   return (
     <div className="center-screen">
       <form className="card stack" onSubmit={(event) => void onSubmit(event)}>
+        <BrandLogo />
         <h1 className="brand">Chow Hound</h1>
         <p>First-run setup creates the three household accounts. After this, only the admin login can add people.</p>
         {accounts.map((account, index) => (

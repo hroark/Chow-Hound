@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { BrandLogo } from '../components/BrandLogo.tsx'
 import { getSupabase } from '../lib/supabase.ts'
 
 export function SignInPage() {
@@ -19,6 +20,7 @@ export function SignInPage() {
   return (
     <div className="center-screen">
       <form className="card stack" onSubmit={(event) => void onSubmit(event)}>
+        <BrandLogo />
         <h1 className="brand">Chow Hound</h1>
         <p className="muted">Sign in with your household email. Sessions stay signed in on this device.</p>
         <label>Email
