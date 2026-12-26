@@ -14,10 +14,18 @@ describe('Edge Function shared copies', () => {
   })
 
   it('keeps Recipe Keeper import helpers in sync with the frontend modules', () => {
-    const files = readdirSync(join(root, 'src/shared/import')).filter((name) => name.endsWith('.ts'))
+    const files = readdirSync(join(root, 'src/shared/import')).filter((name) => name.endsWith('.ts') && name !== 'readZip.ts')
     expect(files.length).toBeGreaterThan(0)
     for (const file of files) {
       expect(read(`supabase/functions/_shared/import/${file}`)).toBe(read(`src/shared/import/${file}`))
     }
+  })
+
+  it('imports fflate with an npm specifier so each function bundles without a shared deno.json', () => {
+    const bundled = read('supabase/functions/_shared/import/readZip.ts')
+    const frontend = read('src/shared/import/readZip.ts')
+    expect(bundled).toContain("from 'npm:fflate@0.8.2'")
+    expect(bundled).not.toMatch(/from ['"]fflate['"]/)
+    expect(bundled.replace("from 'npm:fflate@0.8.2'", "from 'fflate'")).toBe(frontend)
   })
 })
