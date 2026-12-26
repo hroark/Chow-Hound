@@ -17,11 +17,16 @@ export function readRecipeKeeperZip(bytes: Uint8Array): ZipImportRead {
     throw new Error('Zip is larger than the 80 MB upload limit.')
   }
 
-  const files = unzipSync(bytes)
-  const entries: ZipEntryInfo[] = Object.entries(files).map(([name, data]) => ({
-    name,
-    uncompressedSize: data.byteLength,
-  }))
+  const entries: ZipEntryInfo[] = []
+  const files = unzipSync(bytes, {
+    filter(file) {
+      entries.push({
+        name: file.name,
+        uncompressedSize: file.originalSize,
+      })
+      return file.name === 'recipes.html'
+    },
+  })
   assertSafeZipEntries(entries)
 
   const htmlBytes = files['recipes.html']
@@ -29,7 +34,7 @@ export function readRecipeKeeperZip(bytes: Uint8Array): ZipImportRead {
     throw new Error('Zip is missing recipes.html at the archive root.')
   }
 
-  const imageFilesIgnored = Object.keys(files).filter(isRecipeImagePath).length
+  const imageFilesIgnored = entries.filter((entry) => isRecipeImagePath(entry.name)).length
   const html = new TextDecoder('utf-8').decode(htmlBytes)
   const parsed = parseRecipesHtml(html)
   return { ...parsed, imageFilesIgnored, htmlFound: true }
