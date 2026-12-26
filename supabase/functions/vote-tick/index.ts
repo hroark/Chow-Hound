@@ -1,18 +1,15 @@
 import { handleOptions, jsonResponse } from '../_shared/cors.ts'
-import { errorResponse, serviceClient } from '../_shared/auth.ts'
+import { errorResponse, privilegedKeys, requestCredential, serviceClient } from '../_shared/auth.ts'
 import { notifyUsers } from '../_shared/notify.ts'
 import { closeSession, maybeCloseIfComplete } from '../_shared/votes.ts'
-import { reminderInstant } from '../../../src/shared/vote.ts'
+import { reminderInstant } from '../_shared/vote.ts'
 
 Deno.serve(async (req) => {
   const options = handleOptions(req)
   if (options) return options
   try {
-    const auth = req.headers.get('Authorization') ?? ''
-    const service = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
-    const cronSecret = Deno.env.get('CRON_SECRET')
-    const allowed =
-      (service && auth === `Bearer ${service}`) || (cronSecret && auth === `Bearer ${cronSecret}`)
+    const credential = requestCredential(req)
+    const allowed = Boolean(credential) && privilegedKeys().includes(credential)
     if (!allowed) return jsonResponse({ error: 'Unauthorized' }, 401)
 
     const admin = serviceClient()

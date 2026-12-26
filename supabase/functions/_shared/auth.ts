@@ -8,18 +8,72 @@ export type Profile = {
   is_active: boolean
 }
 
-export function serviceClient(): SupabaseClient {
+function firstJsonKey(raw: string | undefined): string | null {
+  if (!raw) return null
+  try {
+    const parsed = JSON.parse(raw) as Record<string, string>
+    return parsed.default ?? Object.values(parsed).find((value) => Boolean(value)) ?? null
+  } catch {
+    return null
+  }
+}
+
+export function supabaseUrl(): string {
   const url = Deno.env.get('SUPABASE_URL')
-  const key = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
-  if (!url || !key) throw new Error('Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY')
-  return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } })
+  if (!url) throw new Error('Missing SUPABASE_URL')
+  return url
+}
+
+export function publishableKey(): string {
+  const key =
+    firstJsonKey(Deno.env.get('SUPABASE_PUBLISHABLE_KEYS')) ||
+    Deno.env.get('SUPABASE_ANON_KEY') ||
+    ''
+  if (!key) throw new Error('Missing SUPABASE_PUBLISHABLE_KEYS or SUPABASE_ANON_KEY')
+  return key
+}
+
+export function secretKey(): string {
+  const key =
+    firstJsonKey(Deno.env.get('SUPABASE_SECRET_KEYS')) ||
+    Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ||
+    ''
+  if (!key) throw new Error('Missing SUPABASE_SECRET_KEYS or SUPABASE_SERVICE_ROLE_KEY')
+  return key
+}
+
+export function privilegedKeys(): string[] {
+  const keys = new Set<string>()
+  const secretJson = Deno.env.get('SUPABASE_SECRET_KEYS')
+  if (secretJson) {
+    try {
+      for (const value of Object.values(JSON.parse(secretJson) as Record<string, string>)) {
+        if (value) keys.add(value)
+      }
+    } catch {
+      // Ignore a malformed injected dictionary and fall back to the named keys.
+    }
+  }
+  const serviceRole = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
+  if (serviceRole) keys.add(serviceRole)
+  const cronSecret = Deno.env.get('CRON_SECRET')
+  if (cronSecret) keys.add(cronSecret)
+  return [...keys]
+}
+
+export function requestCredential(req: Request): string {
+  const apikey = req.headers.get('apikey')?.trim() ?? ''
+  if (apikey) return apikey
+  const auth = req.headers.get('Authorization') ?? ''
+  return auth.startsWith('Bearer ') ? auth.slice('Bearer '.length).trim() : ''
+}
+
+export function serviceClient(): SupabaseClient {
+  return createClient(supabaseUrl(), secretKey(), { auth: { persistSession: false, autoRefreshToken: false } })
 }
 
 export function userClient(req: Request): SupabaseClient {
-  const url = Deno.env.get('SUPABASE_URL')
-  const anon = Deno.env.get('SUPABASE_ANON_KEY')
-  if (!url || !anon) throw new Error('Missing SUPABASE_URL or SUPABASE_ANON_KEY')
-  return createClient(url, anon, {
+  return createClient(supabaseUrl(), publishableKey(), {
     global: { headers: { Authorization: req.headers.get('Authorization') ?? '' } },
     auth: { persistSession: false, autoRefreshToken: false },
   })

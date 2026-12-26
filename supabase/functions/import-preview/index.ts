@@ -1,9 +1,9 @@
 import { handleOptions, jsonResponse } from '../_shared/cors.ts'
 import { errorResponse, requireAdmin, ResponseError } from '../_shared/auth.ts'
-import { assertCanImportRecipes } from '../../../src/shared/import/auth.ts'
-import { sourceHash } from '../../../src/shared/import/hash.ts'
-import { buildImportPreview } from '../../../src/shared/import/match.ts'
-import { readRecipeKeeperZip } from '../../../src/shared/import/readZip.ts'
+import { assertCanImportRecipes } from '../_shared/import/auth.ts'
+import { sourceHash } from '../_shared/import/hash.ts'
+import { buildImportPreview } from '../_shared/import/match.ts'
+import { readRecipeKeeperZip } from '../_shared/import/readZip.ts'
 
 Deno.serve(async (req) => {
   const options = handleOptions(req)

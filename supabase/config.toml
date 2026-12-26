@@ -1,5 +1,26 @@
 # Local/project config for the Supabase CLI. Secrets stay in the host environment.
+# project_id is the local name. Link the hosted project with:
+#   supabase link --project-ref YOUR_PROJECT_REF
 project_id = "chow-hound"
+
+[api]
+enabled = true
+schemas = ["public", "storage", "graphql_public"]
+
+[auth]
+enabled = true
+site_url = "http://localhost:5173"
+additional_redirect_urls = ["http://localhost:5173"]
+enable_signup = false
+
+[auth.email]
+enable_signup = false
+double_confirm_changes = true
+enable_confirmations = false
+
+[storage]
+enabled = true
+file_size_limit = "80MiB"
 
 [functions.vote-tick]
 verify_jwt = false
@@ -9,3 +30,21 @@ verify_jwt = false
 
 [functions.bootstrap]
 verify_jwt = false
+
+[functions.admin-accounts]
+verify_jwt = true
+
+[functions.import-preview]
+verify_jwt = true
+
+[functions.import-confirm]
+verify_jwt = true
+
+[functions.merge-meals]
+verify_jwt = true
+
+[functions.push-test]
+verify_jwt = true
+
+[functions.vote-admin]
+verify_jwt = true

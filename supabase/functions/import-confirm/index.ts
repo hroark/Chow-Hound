@@ -1,9 +1,9 @@
 import { handleOptions, jsonResponse } from '../_shared/cors.ts'
 import { errorResponse, requireAdmin, ResponseError } from '../_shared/auth.ts'
-import { assertCanImportRecipes } from '../../../src/shared/import/auth.ts'
-import { sourceHash } from '../../../src/shared/import/hash.ts'
-import type { ParsedRecipe } from '../../../src/shared/import/parseHtml.ts'
-import type { PreviewRow } from '../../../src/shared/import/match.ts'
+import { assertCanImportRecipes } from '../_shared/import/auth.ts'
+import { sourceHash } from '../_shared/import/hash.ts'
+import type { ParsedRecipe } from '../_shared/import/parseHtml.ts'
+import type { PreviewRow } from '../_shared/import/match.ts'
 
 type Summary = {
   recipes: ParsedRecipe[]

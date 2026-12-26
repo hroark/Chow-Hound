@@ -16,6 +16,9 @@ dist-ssr
 .env
 .env.*
 !.env.example
+supabase/.temp
+supabase/.branches
+supabase/functions/.env
 *.pem
 *.pfx
 
