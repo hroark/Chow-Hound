@@ -1,9 +1,39 @@
-import { zipSync, strToU8 } from 'fflate'
+import { unzipSync, zipSync, strToU8 } from 'fflate'
 import { describe, expect, it } from 'vitest'
 import { assertCanImportRecipes, canImportRecipes } from '../src/shared/import/auth.ts'
 import { parseRecipesHtml } from '../src/shared/import/parseHtml.ts'
 import { readRecipeKeeperZip } from '../src/shared/import/readZip.ts'
 import { assertSafeZipEntries, isUnsafeZipPath } from '../src/shared/import/zipSafety.ts'
+
+function corruptZipEntryData(zip: Uint8Array, entryName: string): Uint8Array {
+  const copy = zip.slice()
+  const name = new TextEncoder().encode(entryName)
+  const view = new DataView(copy.buffer, copy.byteOffset, copy.byteLength)
+  for (let i = 0; i <= copy.length - 30; i++) {
+    if (view.getUint32(i, true) !== 0x04034b50) continue
+    const compressedSize = view.getUint32(i + 18, true)
+    const nameLen = view.getUint16(i + 26, true)
+    const extraLen = view.getUint16(i + 28, true)
+    if (nameLen !== name.length) continue
+    let matches = true
+    for (let j = 0; j < nameLen; j++) {
+      if (copy[i + 30 + j] !== name[j]) {
+        matches = false
+        break
+      }
+    }
+    if (!matches) continue
+    const dataStart = i + 30 + nameLen + extraLen
+    if (compressedSize === 0 || dataStart + compressedSize > copy.length) {
+      throw new Error(`Could not locate compressed data for ${entryName}`)
+    }
+    for (let k = 0; k < compressedSize; k++) {
+      copy[dataStart + k] = copy[dataStart + k]! ^ 0xff
+    }
+    return copy
+  }
+  throw new Error(`Zip entry not found: ${entryName}`)
+}
 
 const RECIPE_HTML = `<!DOCTYPE html>
 <html><body>
@@ -60,6 +90,24 @@ describe('import ignoring images', () => {
     expect(result.recipes[0]?.ingredients).toBe('1 English cucumber\n2 cups Greek yogurt')
     expect(result.recipes[0]?.categories).toEqual(['Sauce'])
     expect(JSON.stringify(result)).not.toMatch(/\/9j\//)
+  })
+
+  it('reads recipes.html without inflating image entry bytes', () => {
+    const imageName = 'images/f69def7e-16f5-4432-a402-a033324e65fa_0.jpg'
+    const imageBytes = new Uint8Array(64 * 1024)
+    for (let i = 0; i < imageBytes.length; i++) imageBytes[i] = (i * 31 + 17) & 0xff
+    const zip = zipSync({
+      'recipes.html': strToU8(RECIPE_HTML),
+      [imageName]: imageBytes,
+    })
+    const corrupted = corruptZipEntryData(zip, imageName)
+    expect(() => unzipSync(corrupted)).toThrow()
+
+    const result = readRecipeKeeperZip(corrupted)
+    expect(result.htmlFound).toBe(true)
+    expect(result.imageFilesIgnored).toBe(1)
+    expect(result.recipes).toHaveLength(1)
+    expect(result.recipes[0]?.name).toBe('Tzatziki Sauce')
   })
 
   it('does not treat notes or photo markup as imported meal fields', () => {
