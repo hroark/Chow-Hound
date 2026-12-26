@@ -87,7 +87,7 @@ supabase functions deploy
 
 `vote-tick`, `setup-status`, and `bootstrap` set `verify_jwt = false` in `supabase/config.toml`. The other functions require a signed-in user JWT. `vote-tick` still rejects callers that do not send the secret key, the legacy service role key, or `CRON_SECRET`.
 
-Shared vote and import code used by functions lives under `supabase/functions/_shared` so a deploy does not depend on files outside that folder. Keep those copies in sync with `src/shared`.
+Shared vote and import code used by functions lives under `supabase/functions/_shared` so a deploy does not depend on files outside that folder. The function copy of `readZip.ts` imports `npm:fflate@0.8.2` directly, because `supabase functions deploy` does not load a shared `deno.json` for each function. Keep the other copies in sync with `src/shared`.
 
 ## Import notes
 

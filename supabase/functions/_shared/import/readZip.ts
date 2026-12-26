@@ -1,4 +1,4 @@
-import { unzipSync } from 'fflate'
+import { unzipSync } from 'npm:fflate@0.8.2'
 import { parseRecipesHtml, type ParseResult } from './parseHtml.ts'
 import {
   MAX_ZIP_BYTES,
