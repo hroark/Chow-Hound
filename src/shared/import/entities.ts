@@ -24,5 +24,14 @@ export function decodeEntities(value: string): string {
 }
 
 export function stripTags(html: string): string {
-  return decodeEntities(html.replace(/<[^>]+>/g, '')).replace(/\u00a0/g, ' ').trim()
+  // Decode first so encoded tags cannot reappear after stripping.
+  let text = decodeEntities(html)
+  let previous = ''
+  while (text !== previous) {
+    previous = text
+    text = text.replace(/<!--[\s\S]*?-->/g, '')
+    text = text.replace(/<\/?[a-zA-Z][^<>]*>/g, '')
+  }
+  text = text.replace(/<\/?[a-zA-Z][^<>]*$/g, '')
+  return text.replace(/\u00a0/g, ' ').trim()
 }
