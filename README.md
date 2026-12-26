@@ -91,7 +91,7 @@ Shared vote and import code used by functions lives under `supabase/functions/_s
 
 ## Import notes
 
-Admin uploads a Recipe Keeper zip. The importer reads `recipes.html`, matches re-imports on `recipeId`, and ignores image files. It rejects zip-slip paths. User-added meals stay separate rows with a null `source_id`.
+Admin uploads a Recipe Keeper zip. The importer reads `recipes.html`, including Zip64 size headers, matches re-imports on `recipeId`, and ignores image files. It rejects zip-slip paths. User-added meals stay separate rows with a null `source_id`.
 
 ## Tests
 

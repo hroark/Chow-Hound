@@ -4,6 +4,7 @@ import { assertCanImportRecipes } from '../_shared/import/auth.ts'
 import { sourceHash } from '../_shared/import/hash.ts'
 import { buildImportPreview } from '../_shared/import/match.ts'
 import { readRecipeKeeperZip } from '../_shared/import/readZip.ts'
+import { MAX_ZIP_BYTES } from '../_shared/import/zipSafety.ts'
 
 Deno.serve(async (req) => {
   const options = handleOptions(req)
@@ -20,6 +21,9 @@ Deno.serve(async (req) => {
 
     const { data: file, error } = await admin.storage.from('import-zips').download(path)
     if (error || !file) throw new ResponseError('Could not read the uploaded zip.', 400)
+    if (file.size > MAX_ZIP_BYTES) {
+      throw new ResponseError('Zip is larger than the 80 MB upload limit.', 400)
+    }
     const bytes = new Uint8Array(await file.arrayBuffer())
     const parsed = readRecipeKeeperZip(bytes)
 
