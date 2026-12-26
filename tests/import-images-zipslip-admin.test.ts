@@ -1,4 +1,4 @@
-import { unzipSync, zipSync, strToU8 } from 'fflate'
+import { deflateSync, unzipSync, zipSync, strToU8 } from 'fflate'
 import { describe, expect, it } from 'vitest'
 import { assertCanImportRecipes, canImportRecipes } from '../src/shared/import/auth.ts'
 import { parseRecipesHtml } from '../src/shared/import/parseHtml.ts'
@@ -110,6 +110,41 @@ describe('import ignoring images', () => {
     expect(result.recipes[0]?.name).toBe('Tzatziki Sauce')
   })
 
+  it('reads Recipe Keeper Zip64 headers that store 0xFFFFFFFF sizes without a Zip64 EOCD', () => {
+    const imageName = 'images/f69def7e-16f5-4432-a402-a033324e65fa_0.jpg'
+    const imageBytes = new Uint8Array(256 * 1024)
+    for (let i = 0; i < imageBytes.length; i++) imageBytes[i] = (i * 31 + 17) & 0xff
+    const zip = recipeKeeperZip64({
+      'recipes.html': strToU8(RECIPE_HTML),
+      [imageName]: imageBytes,
+    })
+    expect(zip[zip.length - 22]).toBe(0x50)
+    const view = new DataView(zip.buffer, zip.byteOffset, zip.byteLength)
+    expect(view.getUint32(zip.length - 22, true)).toBe(0x06054b50)
+    expect(view.getUint32(0, true)).toBe(0x04034b50)
+    expect(view.getUint32(18, true)).toBe(0xffffffff)
+    expect(view.getUint32(22, true)).toBe(0xffffffff)
+
+    const result = readRecipeKeeperZip(zip)
+    expect(result.htmlFound).toBe(true)
+    expect(result.imageFilesIgnored).toBe(1)
+    expect(result.recipes).toHaveLength(1)
+    expect(result.recipes[0]?.recipeId).toBe('f69def7e-16f5-4432-a402-a033324e65fa')
+    expect(result.recipes[0]?.name).toBe('Tzatziki Sauce')
+  })
+
+  it('rejects a Zip64 entry whose real size is missing from the extra field', () => {
+    const zip = recipeKeeperZip64({
+      'recipes.html': strToU8(RECIPE_HTML),
+    })
+    const broken = zip.slice()
+    const view = new DataView(broken.buffer, broken.byteOffset, broken.byteLength)
+    const directoryOffset = view.getUint32(broken.length - 6, true)
+    const nameLen = view.getUint16(directoryOffset + 28, true)
+    broken[directoryOffset + 46 + nameLen] = 0x99
+    expect(() => readRecipeKeeperZip(broken)).toThrow(/Zip64 size extra field is missing/)
+  })
+
   it('does not treat notes or photo markup as imported meal fields', () => {
     const parsed = parseRecipesHtml(RECIPE_HTML)
     expect(parsed.recipes[0]).not.toHaveProperty('notes')
@@ -140,6 +175,98 @@ describe('zip-slip rejection', () => {
     expect(() => readRecipeKeeperZip(zip)).toThrow(/not allowed/)
   })
 })
+
+function recipeKeeperZip64(files: Record<string, Uint8Array>): Uint8Array {
+  const encoder = new TextEncoder()
+  const locals: Uint8Array[] = []
+  const centrals: Uint8Array[] = []
+  let offset = 0
+
+  for (const [name, data] of Object.entries(files)) {
+    const nameBytes = encoder.encode(name)
+    const compressed = deflateSync(data)
+    const crc = crc32(data)
+    const extra = zip64Extra(data.byteLength, compressed.byteLength)
+    const local = new Uint8Array(30 + nameBytes.length + extra.length + compressed.length)
+    const localView = new DataView(local.buffer)
+    localView.setUint32(0, 0x04034b50, true)
+    localView.setUint16(4, 45, true)
+    localView.setUint16(6, 0x800, true)
+    localView.setUint16(8, 8, true)
+    localView.setUint32(14, crc, true)
+    localView.setUint32(18, 0xffffffff, true)
+    localView.setUint32(22, 0xffffffff, true)
+    localView.setUint16(26, nameBytes.length, true)
+    localView.setUint16(28, extra.length, true)
+    local.set(nameBytes, 30)
+    local.set(extra, 30 + nameBytes.length)
+    local.set(compressed, 30 + nameBytes.length + extra.length)
+    locals.push(local)
+
+    const central = new Uint8Array(46 + nameBytes.length + extra.length)
+    const centralView = new DataView(central.buffer)
+    centralView.setUint32(0, 0x02014b50, true)
+    centralView.setUint16(4, 45, true)
+    centralView.setUint16(6, 45, true)
+    centralView.setUint16(8, 0x800, true)
+    centralView.setUint16(10, 8, true)
+    centralView.setUint32(16, crc, true)
+    centralView.setUint32(20, 0xffffffff, true)
+    centralView.setUint32(24, 0xffffffff, true)
+    centralView.setUint16(28, nameBytes.length, true)
+    centralView.setUint16(30, extra.length, true)
+    centralView.setUint32(42, offset, true)
+    central.set(nameBytes, 46)
+    central.set(extra, 46 + nameBytes.length)
+    centrals.push(central)
+    offset += local.length
+  }
+
+  const directorySize = centrals.reduce((sum, entry) => sum + entry.length, 0)
+  const eocd = new Uint8Array(22)
+  const eocdView = new DataView(eocd.buffer)
+  eocdView.setUint32(0, 0x06054b50, true)
+  eocdView.setUint16(8, locals.length, true)
+  eocdView.setUint16(10, locals.length, true)
+  eocdView.setUint32(12, directorySize, true)
+  eocdView.setUint32(16, offset, true)
+
+  const zip = new Uint8Array(offset + directorySize + eocd.length)
+  let cursor = 0
+  for (const local of locals) {
+    zip.set(local, cursor)
+    cursor += local.length
+  }
+  for (const central of centrals) {
+    zip.set(central, cursor)
+    cursor += central.length
+  }
+  zip.set(eocd, cursor)
+  return zip
+}
+
+function zip64Extra(uncompressedSize: number, compressedSize: number): Uint8Array {
+  const extra = new Uint8Array(20)
+  const view = new DataView(extra.buffer)
+  view.setUint16(0, 0x0001, true)
+  view.setUint16(2, 16, true)
+  view.setUint32(4, uncompressedSize, true)
+  view.setUint32(8, 0, true)
+  view.setUint32(12, compressedSize, true)
+  view.setUint32(16, 0, true)
+  return extra
+}
+
+function crc32(bytes: Uint8Array): number {
+  let crc = 0xffffffff
+  for (const value of bytes) {
+    crc ^= value
+    for (let i = 0; i < 8; i++) {
+      crc = (crc >>> 1) ^ (crc & 1 ? 0xedb88320 : 0)
+    }
+  }
+  return (crc ^ 0xffffffff) >>> 0
+}
 
 describe('import rejection for non-admin', () => {
   it('allows only an active admin login to import', () => {
