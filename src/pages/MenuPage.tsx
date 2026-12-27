@@ -2,17 +2,17 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { fetchAllRows } from '../lib/pages.ts'
 import { getSupabase } from '../lib/supabase.ts'
-import { dishesForDinner, loadPublishedMenu, nightLabel, type RoundBundle } from '../lib/round.ts'
+import { dishesForDinner, formatDates, loadPublishedMenus, nightLabel, type RoundBundle } from '../lib/round.ts'
 
 export function MenuPage() {
-  const [bundle, setBundle] = useState<RoundBundle | null>(null)
+  const [menus, setMenus] = useState<RoundBundle[] | null>(null)
   const [madeToday, setMadeToday] = useState<string[]>([])
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
 
   async function load() {
-    const next = await loadPublishedMenu()
-    setBundle(next)
+    const next = await loadPublishedMenus()
+    setMenus(next)
     const supabase = getSupabase()
     const { data: today, error: todayError } = await supabase.rpc('chicago_today')
     if (todayError) throw new Error(todayError.message)
@@ -49,8 +49,8 @@ export function MenuPage() {
     }
   }
 
-  if (!bundle) return <p>{error || 'Loading…'}</p>
-  if (!bundle.round) {
+  if (!menus) return <p>{error || 'Loading…'}</p>
+  if (menus.length === 0) {
     return (
       <section className="stack">
         <h1>Menu</h1>
@@ -65,26 +65,31 @@ export function MenuPage() {
       <h1>Menu</h1>
       {message ? <p>{message}</p> : null}
       {error ? <p className="error">{error}</p> : null}
-      {bundle.nights.map((night) => {
-        const dinner = bundle.dinners.find((item) => item.id === night.dinner_id)
-        const dishes = dishesForDinner(bundle, night.dinner_id)
-        return (
-          <div className="card stack" key={night.planned_on}>
-            <h2>{night.planned_on}</h2>
-            <p>{nightLabel(night.kind, dinner?.display_name)}</p>
-            {night.kind === 'dinner' ? dishes.map((dish) => (
-              <div className="meal" key={dish.meal_id}>
-                <span>{dish.dish_name}</span>
-                {madeToday.includes(dish.meal_id) ? (
-                  <span className="muted">Made it today</span>
-                ) : (
-                  <button type="button" onClick={() => void madeIt(dish.meal_id, dish.dish_name)}>Made it</button>
-                )}
+      {menus.map((bundle) => (
+        <div className="stack" key={bundle.round?.id}>
+          <h2>{formatDates(bundle.dates)}</h2>
+          {bundle.nights.map((night) => {
+            const dinner = bundle.dinners.find((item) => item.id === night.dinner_id)
+            const dishes = dishesForDinner(bundle, night.dinner_id)
+            return (
+              <div className="card stack" key={`${bundle.round?.id}-${night.planned_on}`}>
+                <h2>{night.planned_on}</h2>
+                <p>{nightLabel(night.kind, dinner?.display_name)}</p>
+                {night.kind === 'dinner' ? dishes.map((dish) => (
+                  <div className="meal" key={dish.meal_id}>
+                    <span>{dish.dish_name}</span>
+                    {madeToday.includes(dish.meal_id) ? (
+                      <span className="muted">Made it today</span>
+                    ) : (
+                      <button type="button" onClick={() => void madeIt(dish.meal_id, dish.dish_name)}>Made it</button>
+                    )}
+                  </div>
+                )) : null}
               </div>
-            )) : null}
-          </div>
-        )
-      })}
+            )
+          })}
+        </div>
+      ))}
     </section>
   )
 }

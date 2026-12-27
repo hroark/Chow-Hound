@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/AuthProvider.tsx'
 import { invokeFunction } from '../lib/supabase.ts'
-import { formatDates, loadCurrentRound, loadPublishedMenu, myVoteProgress, stageLabel, type RoundBundle } from '../lib/round.ts'
+import { formatDates, loadCurrentRound, loadPublishedMenus, myVoteProgress, stageLabel, type RoundBundle } from '../lib/round.ts'
 import { formatChicago } from '../shared/chicago.ts'
 import { parseChicagoDeadline } from '../shared/deadline.ts'
 
@@ -10,7 +10,7 @@ export function HomePage() {
   const { profile } = useAuth()
   const isCook = Boolean(profile?.is_admin)
   const [bundle, setBundle] = useState<RoundBundle | null>(null)
-  const [menu, setMenu] = useState<RoundBundle | null>(null)
+  const [menus, setMenus] = useState<RoundBundle[] | null>(null)
   const [dateDraft, setDateDraft] = useState('')
   const [dates, setDates] = useState<string[]>([])
   const [suggestCloses, setSuggestCloses] = useState('')
@@ -20,9 +20,9 @@ export function HomePage() {
   const [error, setError] = useState('')
 
   async function load() {
-    const [next, published] = await Promise.all([loadCurrentRound(), loadPublishedMenu()])
+    const [next, published] = await Promise.all([loadCurrentRound(), loadPublishedMenus()])
     setBundle(next)
-    setMenu(published)
+    setMenus(published)
   }
 
   useEffect(() => { void load().catch((err: unknown) => setError(err instanceof Error ? err.message : 'Could not load the round.')) }, [])
@@ -66,7 +66,7 @@ export function HomePage() {
     }
   }
 
-  if (!bundle || !menu) return <p>{error || 'Loading the round…'}</p>
+  if (!bundle || !menus) return <p>{error || 'Loading the round…'}</p>
 
   const round = bundle.round
   const progress = myVoteProgress(bundle, profile?.id)
@@ -77,13 +77,13 @@ export function HomePage() {
       <h1>Dinner round</h1>
       {error ? <p className="error">{error}</p> : null}
 
-      {menu.round ? (
-        <div className="card stack">
+      {menus.map((menu) => (
+        <div className="card stack" key={menu.round?.id}>
           <h2>Published menu</h2>
           <p>{formatDates(menu.dates)}</p>
           <Link className="button main-action" to="/menu">View the menu</Link>
         </div>
-      ) : null}
+      ))}
 
       <div className="card stack">
         <p><strong>Dates:</strong> {round ? formatDates(bundle.dates) : 'None yet'}</p>
@@ -99,7 +99,7 @@ export function HomePage() {
         ) : null}
         {round?.status === 'results' ? <Link className="button main-action" to="/results">See results</Link> : null}
         {round?.status === 'planning' && isCook ? <Link className="button main-action" to="/plan">Plan the menu</Link> : null}
-        {!round && !menu.round ? <p className="muted">{isCook ? 'Start a round to plan upcoming dinners.' : 'Waiting for the cook to start a round.'}</p> : null}
+        {!round && menus.length === 0 ? <p className="muted">{isCook ? 'Start a round to plan upcoming dinners.' : 'Waiting for the cook to start a round.'}</p> : null}
       </div>
 
       {isCook && canStart ? (

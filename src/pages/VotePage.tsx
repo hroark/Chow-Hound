@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { ConfirmRemoveDinner } from '../components/ConfirmRemoveDinner.tsx'
 import { useAuth } from '../auth/AuthProvider.tsx'
 import { invokeFunction } from '../lib/supabase.ts'
 import { loadCurrentRound, myVoteProgress, potDinners, type RoundBundle } from '../lib/round.ts'
@@ -9,6 +10,7 @@ export function VotePage() {
   const { profile } = useAuth()
   const [bundle, setBundle] = useState<RoundBundle | null>(null)
   const [error, setError] = useState('')
+  const [removingId, setRemovingId] = useState<string | null>(null)
 
   async function load() {
     setBundle(await loadCurrentRound())
@@ -52,11 +54,20 @@ export function VotePage() {
             <button type="button" className={mine[dinner.id] === 1 ? 'picked' : ''} onClick={() => void vote(dinner.id, 1)}>Thumbs up</button>
             <button type="button" className={mine[dinner.id] === -1 ? 'picked' : ''} onClick={() => void vote(dinner.id, -1)}>Thumbs down</button>
           </div>
-          {dinner.suggested_by === profile?.id || profile?.is_admin ? (
+          {removingId === dinner.id ? (
+            <ConfirmRemoveDinner
+              dinnerName={dinner.display_name}
+              onConfirm={() => void invokeFunction('dinner-round', { action: 'remove_dinner', dinner_id: dinner.id }).then(() => {
+                setRemovingId(null)
+                return load()
+              }).catch((err: unknown) => setError(err instanceof Error ? err.message : 'Could not remove that dinner.'))}
+              onCancel={() => setRemovingId(null)}
+            />
+          ) : dinner.suggested_by === profile?.id || profile?.is_admin ? (
             <button
               type="button"
               className="secondary"
-              onClick={() => void invokeFunction('dinner-round', { action: 'remove_dinner', dinner_id: dinner.id }).then(() => load()).catch((err: unknown) => setError(err instanceof Error ? err.message : 'Could not remove that dinner.'))}
+              onClick={() => setRemovingId(dinner.id)}
             >
               Remove from the Pot
             </button>

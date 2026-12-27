@@ -56,14 +56,22 @@ export async function loadCurrentRound(): Promise<RoundBundle> {
   return loadRoundBundle(data as DinnerRound)
 }
 
-export async function loadPublishedMenu(): Promise<RoundBundle> {
-  const { data: roundId, error } = await getSupabase().rpc('active_published_round_id')
+export async function loadPublishedMenus(): Promise<RoundBundle[]> {
+  const { data, error } = await getSupabase().rpc('active_published_round_ids')
   if (error) throw new Error(error.message)
-  if (!roundId) return emptyBundle
-  const { data, error: roundError } = await getSupabase().from('dinner_rounds').select('*').eq('id', roundId).maybeSingle()
-  if (roundError) throw new Error(roundError.message)
-  if (!data) return emptyBundle
-  return loadRoundBundle(data as DinnerRound)
+  const ids = ((data ?? []) as { round_id: string }[]).map((row) => row.round_id)
+  if (ids.length === 0) return []
+  const rounds = await fetchAllRows<DinnerRound>((from, to) =>
+    getSupabase().from('dinner_rounds').select('*').in('id', ids).range(from, to),
+  )
+  const byId = new Map(rounds.map((round) => [round.id, round]))
+  const bundles: RoundBundle[] = []
+  for (const id of ids) {
+    const round = byId.get(id)
+    if (!round) continue
+    bundles.push(await loadRoundBundle(round))
+  }
+  return openPublishedMenus(bundles)
 }
 
 export function potDinners(dinners: RoundDinner[]): RoundDinner[] {
@@ -121,6 +129,22 @@ export function menuStillVisible(dates: string[], todayChicago: string = chicago
   if (dates.length === 0) return false
   return dates[dates.length - 1] >= todayChicago
 }
+
+export function openPublishedMenus(menus: RoundBundle[], todayChicago: string = chicagoYmd()): RoundBundle[] {
+  return menus
+    .filter((menu) => menu.round && menuStillVisible(menu.dates, todayChicago))
+    .sort((left, right) => {
+      const leftStart = left.dates[0] ?? ''
+      const rightStart = right.dates[0] ?? ''
+      if (leftStart !== rightStart) return leftStart < rightStart ? -1 : 1
+      const leftEnd = left.dates[left.dates.length - 1] ?? ''
+      const rightEnd = right.dates[right.dates.length - 1] ?? ''
+      if (leftEnd !== rightEnd) return leftEnd < rightEnd ? -1 : 1
+      return (left.round?.published_at ?? '').localeCompare(right.round?.published_at ?? '')
+    })
+}
+
+export const POT_REMOVE_CONFIRM = 'Remove this dinner from the Pot? Its votes will be deleted too.'
 
 export function dishesForDinner(bundle: RoundBundle, dinnerId: string | null): RoundDinnerDish[] {
   if (!dinnerId) return []

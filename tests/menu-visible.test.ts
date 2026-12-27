@@ -1,6 +1,27 @@
 import { describe, expect, it } from 'vitest'
 import { cookedLabel } from '../src/lib/pages.ts'
-import { menuStillVisible } from '../src/lib/round.ts'
+import { menuStillVisible, openPublishedMenus, POT_REMOVE_CONFIRM, type RoundBundle } from '../src/lib/round.ts'
+
+function menu(id: string, dates: string[], publishedAt: string): RoundBundle {
+  return {
+    round: {
+      id,
+      status: 'published',
+      suggest_closes_at: publishedAt,
+      vote_closes_at: publishedAt,
+      voting_opened_at: null,
+      suggestions_closed_at: null,
+      created_by: 'cook',
+      created_at: publishedAt,
+      published_at: publishedAt,
+    },
+    dates,
+    dinners: [],
+    dishes: [],
+    votes: [],
+    nights: [],
+  }
+}
 
 describe('published menu visibility', () => {
   it('stays visible through the last planned date', () => {
@@ -11,6 +32,21 @@ describe('published menu visibility', () => {
   it('hides after the last planned date', () => {
     expect(menuStillVisible(['2026-12-28', '2026-12-30'], '2026-12-31')).toBe(false)
     expect(menuStillVisible([], '2026-12-30')).toBe(false)
+  })
+
+  it('keeps every menu that has not ended, earliest first', () => {
+    const open = openPublishedMenus([
+      menu('next-week', ['2027-01-04', '2027-01-06'], '2026-12-27T18:00:00Z'),
+      menu('this-week', ['2026-12-28', '2026-12-30'], '2026-12-20T18:00:00Z'),
+      menu('ended', ['2026-12-21', '2026-12-23'], '2026-12-14T18:00:00Z'),
+    ], '2026-12-28')
+    expect(open.map((item) => item.round?.id)).toEqual(['this-week', 'next-week'])
+  })
+})
+
+describe('pot remove confirmation', () => {
+  it('says the dinner votes will be deleted too', () => {
+    expect(POT_REMOVE_CONFIRM).toBe('Remove this dinner from the Pot? Its votes will be deleted too.')
   })
 })
 

@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
+import { ConfirmRemoveDinner } from '../components/ConfirmRemoveDinner.tsx'
 import { MealSearch } from '../components/MealSearch.tsx'
 import { useAuth } from '../auth/AuthProvider.tsx'
 import { invokeFunction } from '../lib/supabase.ts'
@@ -13,6 +14,7 @@ export function SuggestPage() {
   const [newName, setNewName] = useState('')
   const [newNames, setNewNames] = useState<string[]>([])
   const [error, setError] = useState('')
+  const [removingId, setRemovingId] = useState<string | null>(null)
 
   async function load() {
     setBundle(await loadCurrentRound())
@@ -43,6 +45,7 @@ export function SuggestPage() {
     setError('')
     try {
       await invokeFunction('dinner-round', { action: 'remove_dinner', dinner_id: dinnerId })
+      setRemovingId(null)
       await load()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not remove that dinner.')
@@ -70,8 +73,14 @@ export function SuggestPage() {
         {potDinners(bundle.dinners).map((dinner) => (
           <div className="meal" key={dinner.id}>
             <strong>{dinner.display_name}</strong>
-            {dinner.suggested_by === profile?.id || profile?.is_admin ? (
-              <button type="button" className="secondary" onClick={() => void removeDinner(dinner.id)}>Remove</button>
+            {removingId === dinner.id ? (
+              <ConfirmRemoveDinner
+                dinnerName={dinner.display_name}
+                onConfirm={() => void removeDinner(dinner.id)}
+                onCancel={() => setRemovingId(null)}
+              />
+            ) : dinner.suggested_by === profile?.id || profile?.is_admin ? (
+              <button type="button" className="secondary" onClick={() => setRemovingId(dinner.id)}>Remove</button>
             ) : null}
           </div>
         ))}
