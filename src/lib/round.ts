@@ -109,6 +109,14 @@ export function nightLabel(kind: RoundNight['kind'], dinnerName?: string): strin
   return 'Not planned yet'
 }
 
+export function madeItAvailable(plannedOn: string, todayChicago: string): boolean {
+  return todayChicago >= plannedOn
+}
+
+export function showPublishedDinnerName(kind: RoundNight['kind'], dishCount: number): boolean {
+  return kind !== 'dinner' || dishCount !== 1
+}
+
 export function formatDates(dates: string[]): string {
   if (dates.length === 0) return 'No dates yet'
   if (dates.length === 1) return dates[0]
@@ -136,6 +144,19 @@ export function formatPlanDay(ymd: string): string {
     day: 'numeric',
     timeZone: 'UTC',
   }).format(new Date(Date.UTC(year, month - 1, day)))
+}
+
+export function formatPlanDayCell(ymd: string): { weekday: string; day: string } {
+  const [year, month, day] = ymd.split('-').map(Number)
+  const date = new Date(Date.UTC(year, month - 1, day))
+  return {
+    weekday: new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone: 'UTC' }).format(date),
+    day: String(day),
+  }
+}
+
+export function selectedNightsLabel(count: number): string {
+  return count === 1 ? '1 night selected' : `${count} nights selected`
 }
 
 export function isResultsPlanningStatus(status: DinnerRound['status'] | undefined): boolean {

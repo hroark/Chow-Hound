@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { fetchAllRows } from '../lib/pages.ts'
 import { getSupabase } from '../lib/supabase.ts'
-import { dishesForDinner, formatDates, nightLabel, type RoundBundle } from '../lib/round.ts'
+import { dishesForDinner, formatPlanDay, madeItAvailable, nightLabel, showPublishedDinnerName, type RoundBundle } from '../lib/round.ts'
 
 export function PublishedMenus({
   menus,
@@ -11,14 +11,17 @@ export function PublishedMenus({
   onError: (message: string) => void
 }) {
   const [madeToday, setMadeToday] = useState<string[]>([])
+  const [today, setToday] = useState('')
   const [message, setMessage] = useState('')
 
   async function loadMadeToday() {
     const supabase = getSupabase()
-    const { data: today, error: todayError } = await supabase.rpc('chicago_today')
+    const { data: chicagoToday, error: todayError } = await supabase.rpc('chicago_today')
     if (todayError) throw new Error(todayError.message)
+    const todayYmd = String(chicagoToday ?? '')
+    setToday(todayYmd)
     const rows = await fetchAllRows<{ meal_id: string }>((from, to) =>
-      supabase.from('meal_history').select('meal_id').eq('cooked_on', today).range(from, to),
+      supabase.from('meal_history').select('meal_id').eq('cooked_on', todayYmd).range(from, to),
     )
     setMadeToday(rows.map((row) => row.meal_id))
   }
@@ -58,21 +61,20 @@ export function PublishedMenus({
       {message ? <p>{message}</p> : null}
       {menus.map((bundle) => (
         <div className="stack" key={bundle.round?.id}>
-          <div className="card stack">
-            <h2>Published menu</h2>
-            <p>{formatDates(bundle.dates)}</p>
-          </div>
           {bundle.nights.map((night) => {
             const dinner = bundle.dinners.find((item) => item.id === night.dinner_id)
             const dishes = dishesForDinner(bundle, night.dinner_id)
+            const showMadeIt = madeItAvailable(night.planned_on, today)
             return (
               <div className="card stack" key={`${bundle.round?.id}-${night.planned_on}`}>
-                <h2>{night.planned_on}</h2>
-                <p>{nightLabel(night.kind, dinner?.display_name)}</p>
+                <h2>{formatPlanDay(night.planned_on)}</h2>
+                {showPublishedDinnerName(night.kind, dishes.length) ? (
+                  <p>{nightLabel(night.kind, dinner?.display_name)}</p>
+                ) : null}
                 {night.kind === 'dinner' ? dishes.map((dish) => (
                   <div className="meal" key={dish.meal_id}>
                     <span>{dish.dish_name}</span>
-                    {madeToday.includes(dish.meal_id) ? (
+                    {!showMadeIt ? null : madeToday.includes(dish.meal_id) ? (
                       <span className="muted">Made it today</span>
                     ) : (
                       <button type="button" onClick={() => void madeIt(dish.meal_id, dish.dish_name)}>Made it</button>

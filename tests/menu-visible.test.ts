@@ -1,11 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import { cookedLabel } from '../src/lib/pages.ts'
 import {
+  formatPlanDay,
+  formatPlanDayCell,
   HOME_REDIRECT_PATHS,
   isResultsPlanningStatus,
+  madeItAvailable,
   menuStillVisible,
   openPublishedMenus,
   POT_REMOVE_CONFIRM,
+  selectedNightsLabel,
+  showPublishedDinnerName,
   stageLabel,
   togglePickedDate,
   upcomingChicagoDates,
@@ -72,6 +77,10 @@ describe('home dinner round helpers', () => {
     expect(togglePickedDate(['2026-12-29'], '2026-12-28')).toEqual(['2026-12-28', '2026-12-29'])
     expect(togglePickedDate(['2026-12-28', '2026-12-29'], '2026-12-28')).toEqual(['2026-12-29'])
     expect(togglePickedDate(['2026-12-28'], '')).toEqual(['2026-12-28'])
+    expect(formatPlanDayCell('2026-12-28')).toEqual({ weekday: 'Mon', day: '28' })
+    expect(selectedNightsLabel(0)).toBe('0 nights selected')
+    expect(selectedNightsLabel(1)).toBe('1 night selected')
+    expect(selectedNightsLabel(3)).toBe('3 nights selected')
   })
 
   it('treats results, planning, and an empty Pot as one Home stage', () => {
@@ -85,6 +94,28 @@ describe('home dinner round helpers', () => {
 
   it('sends the old round routes back to Home', () => {
     expect([...HOME_REDIRECT_PATHS]).toEqual(['/suggest', '/vote', '/results', '/plan', '/menu', '/suggestions'])
+  })
+})
+
+describe('published menu night cards', () => {
+  it('heads each night like Mon, Dec 28', () => {
+    expect(formatPlanDay('2026-12-28')).toBe('Mon, Dec 28')
+    expect(formatPlanDay('2026-12-27')).toBe('Sun, Dec 27')
+  })
+
+  it('shows Made it only on or after that night in America/Chicago', () => {
+    expect(madeItAvailable('2026-12-28', '2026-12-27')).toBe(false)
+    expect(madeItAvailable('2026-12-28', '2026-12-28')).toBe(true)
+    expect(madeItAvailable('2026-12-28', '2026-12-29')).toBe(true)
+    expect(madeItAvailable('2026-12-28', '')).toBe(false)
+  })
+
+  it('does not repeat a one-dish dinner name', () => {
+    expect(showPublishedDinnerName('dinner', 1)).toBe(false)
+    expect(showPublishedDinnerName('dinner', 2)).toBe(true)
+    expect(showPublishedDinnerName('leftovers', 0)).toBe(true)
+    expect(showPublishedDinnerName('eating_out', 0)).toBe(true)
+    expect(showPublishedDinnerName('no_plan', 0)).toBe(true)
   })
 })
 
