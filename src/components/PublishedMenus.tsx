@@ -1,18 +1,19 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
 import { fetchAllRows } from '../lib/pages.ts'
 import { getSupabase } from '../lib/supabase.ts'
-import { dishesForDinner, formatDates, loadPublishedMenus, nightLabel, type RoundBundle } from '../lib/round.ts'
+import { dishesForDinner, formatDates, nightLabel, type RoundBundle } from '../lib/round.ts'
 
-export function MenuPage() {
-  const [menus, setMenus] = useState<RoundBundle[] | null>(null)
+export function PublishedMenus({
+  menus,
+  onError,
+}: {
+  menus: RoundBundle[]
+  onError: (message: string) => void
+}) {
   const [madeToday, setMadeToday] = useState<string[]>([])
   const [message, setMessage] = useState('')
-  const [error, setError] = useState('')
 
-  async function load() {
-    const next = await loadPublishedMenus()
-    setMenus(next)
+  async function loadMadeToday() {
     const supabase = getSupabase()
     const { data: today, error: todayError } = await supabase.rpc('chicago_today')
     if (todayError) throw new Error(todayError.message)
@@ -23,17 +24,18 @@ export function MenuPage() {
   }
 
   useEffect(() => {
-    void load().catch((err: unknown) => setError(err instanceof Error ? err.message : 'Could not load the menu.'))
-  }, [])
+    if (menus.length === 0) return
+    void loadMadeToday().catch((err: unknown) => onError(err instanceof Error ? err.message : 'Could not load Made it.'))
+  }, [menus, onError])
 
   async function madeIt(mealId: string, mealName: string) {
-    setError('')
+    onError('')
     setMessage('')
     const supabase = getSupabase()
     const { data: userData } = await supabase.auth.getUser()
     const { data: today, error: todayError } = await supabase.rpc('chicago_today')
     if (todayError || !userData.user) {
-      setError(todayError?.message ?? 'Sign in required.')
+      onError(todayError?.message ?? 'Sign in required.')
       return
     }
     const { error: insertError } = await supabase.from('meal_history').insert({
@@ -42,32 +44,24 @@ export function MenuPage() {
       cooked_on: today,
       recorded_by: userData.user.id,
     })
-    if (insertError) setError(insertError.message)
+    if (insertError) onError(insertError.message)
     else {
       setMessage(`Marked ${mealName} Made it for today.`)
-      await load()
+      await loadMadeToday()
     }
   }
 
-  if (!menus) return <p>{error || 'Loading…'}</p>
-  if (menus.length === 0) {
-    return (
-      <section className="stack">
-        <h1>Menu</h1>
-        <p>No published menu is current.</p>
-        <Link to="/">Back to the round</Link>
-      </section>
-    )
-  }
+  if (menus.length === 0) return null
 
   return (
-    <section className="stack">
-      <h1>Menu</h1>
+    <>
       {message ? <p>{message}</p> : null}
-      {error ? <p className="error">{error}</p> : null}
       {menus.map((bundle) => (
         <div className="stack" key={bundle.round?.id}>
-          <h2>{formatDates(bundle.dates)}</h2>
+          <div className="card stack">
+            <h2>Published menu</h2>
+            <p>{formatDates(bundle.dates)}</p>
+          </div>
           {bundle.nights.map((night) => {
             const dinner = bundle.dinners.find((item) => item.id === night.dinner_id)
             const dishes = dishesForDinner(bundle, night.dinner_id)
@@ -90,6 +84,6 @@ export function MenuPage() {
           })}
         </div>
       ))}
-    </section>
+    </>
   )
 }

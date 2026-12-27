@@ -115,13 +115,24 @@ export function formatDates(dates: string[]): string {
   return `${dates[0]} to ${dates[dates.length - 1]}`
 }
 
+export const HOME_REDIRECT_PATHS = ['/suggest', '/vote', '/results', '/plan', '/menu', '/suggestions'] as const
+
+export function addPickedDate(dates: string[], picked: string): string[] {
+  const value = picked.trim()
+  if (!value || dates.includes(value)) return dates
+  return [...dates, value].sort()
+}
+
+export function isResultsPlanningStatus(status: DinnerRound['status'] | undefined): boolean {
+  return status === 'results' || status === 'planning' || status === 'empty'
+}
+
 export function stageLabel(status: DinnerRound['status'] | undefined): string {
   if (!status) return 'No round yet'
   if (status === 'suggesting') return 'Suggesting'
   if (status === 'empty') return 'Nothing suggested'
   if (status === 'voting') return 'Voting'
-  if (status === 'results') return 'Results'
-  if (status === 'planning') return 'Planning'
+  if (status === 'results' || status === 'planning') return 'Results'
   return 'Menu published'
 }
 

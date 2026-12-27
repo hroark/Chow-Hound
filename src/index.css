@@ -134,6 +134,15 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
   text-align: center; text-decoration: none;
   background: var(--accent); color: var(--accent-ink);
 }
+.cook-controls { margin-top: 0.4rem; }
+.cook-controls summary {
+  cursor: pointer;
+  font-weight: 600;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+}
+.cook-controls[open] summary { margin-bottom: 0.6rem; }
 .score { display: flex; gap: 0.35rem; }
 .score button { background: var(--secondary); color: var(--ink); }
 .score button.picked { background: var(--leaf); color: white; }

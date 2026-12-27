@@ -10,14 +10,9 @@ import { HistoryPage } from './pages/HistoryPage.tsx'
 import { HomePage } from './pages/HomePage.tsx'
 import { MealDetailPage } from './pages/MealDetailPage.tsx'
 import { MealsPage } from './pages/MealsPage.tsx'
-import { MenuPage } from './pages/MenuPage.tsx'
 import { MessagesPage } from './pages/MessagesPage.tsx'
-import { PlanPage } from './pages/PlanPage.tsx'
-import { ResultsPage } from './pages/ResultsPage.tsx'
 import { SetupPage } from './pages/SetupPage.tsx'
 import { SignInPage } from './pages/SignInPage.tsx'
-import { SuggestPage } from './pages/SuggestPage.tsx'
-import { VotePage } from './pages/VotePage.tsx'
 
 export default function App() {
   if (!readConfig()) return <ConfigNeeded />
@@ -98,14 +93,14 @@ function Gate() {
           <Route path="/" element={<HomePage />} />
           <Route path="/recipes" element={<MealsPage />} />
           <Route path="/meals/:id" element={<MealDetailPage />} />
-          <Route path="/suggest" element={<SuggestPage />} />
-          <Route path="/vote" element={<VotePage />} />
-          <Route path="/results" element={<ResultsPage />} />
-          <Route path="/plan" element={<PlanPage />} />
-          <Route path="/menu" element={<MenuPage />} />
+          <Route path="/suggest" element={<Navigate to="/" replace />} />
+          <Route path="/vote" element={<Navigate to="/" replace />} />
+          <Route path="/results" element={<Navigate to="/" replace />} />
+          <Route path="/plan" element={<Navigate to="/" replace />} />
+          <Route path="/menu" element={<Navigate to="/" replace />} />
           <Route path="/history" element={<HistoryPage />} />
           <Route path="/messages" element={<MessagesPage />} />
-          <Route path="/suggestions" element={<SuggestPage />} />
+          <Route path="/suggestions" element={<Navigate to="/" replace />} />
           <Route path="/account" element={<AccountPage />} />
           <Route path="/admin" element={<AdminPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
