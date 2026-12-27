@@ -5,14 +5,12 @@ import type { Meal } from '../lib/types.ts'
 const PAGE_SIZE = 20
 
 export function MealSearch({
-  picked,
-  onToggle,
   onPick,
+  onAdd,
   includeArchived = false,
 }: {
-  picked?: string[]
-  onToggle?: (meal: Meal, checked: boolean) => void
   onPick?: (meal: Meal) => void
+  onAdd?: (meal: Meal) => void
   includeArchived?: boolean
 }) {
   const [query, setQuery] = useState('')
@@ -70,15 +68,17 @@ export function MealSearch({
       </label>
       {error ? <p className="error">{error}</p> : null}
       {meals.map((meal) => (
-        onToggle ? (
-          <label className="row tap" key={meal.id}>
-            <input
-              type="checkbox"
-              checked={picked?.includes(meal.id) ?? false}
-              onChange={(e) => onToggle(meal, e.target.checked)}
-            />
-            {meal.name}{meal.is_archived ? ' (archived)' : ''}
-          </label>
+        onAdd ? (
+          <div className="meal" key={meal.id}>
+            {onPick ? (
+              <button type="button" className="linkish" onClick={() => onPick(meal)}>
+                {meal.name}{meal.is_archived ? ' (archived)' : ''}
+              </button>
+            ) : (
+              <span>{meal.name}{meal.is_archived ? ' (archived)' : ''}</span>
+            )}
+            <button type="button" onClick={() => onAdd(meal)}>Add</button>
+          </div>
         ) : onPick ? (
           <button type="button" className="secondary" key={meal.id} onClick={() => onPick(meal)}>
             {meal.name}{meal.is_archived ? ' (archived)' : ''}

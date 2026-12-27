@@ -59,7 +59,7 @@ export function shouldCloseVoting(opts: { now: Date; voteClosesAt: Date }): bool
 }
 
 export function canAcceptVote(opts: { now: Date; voteClosesAt: Date; status: string }): boolean {
-  return opts.status === 'voting' && opts.now.getTime() < opts.voteClosesAt.getTime()
+  return (opts.status === 'suggesting' || opts.status === 'voting') && opts.now.getTime() < opts.voteClosesAt.getTime()
 }
 
 export function canAcceptSuggestion(opts: { now: Date; suggestClosesAt: Date; status: string }): boolean {
