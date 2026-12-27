@@ -40,7 +40,12 @@ body { background: var(--paper); }
 button, input, select, textarea { font: inherit; }
 a { color: var(--leaf); }
 
-.app-shell { min-height: 100svh; display: flex; flex-direction: column; }
+.app-shell {
+  min-height: 100svh; display: flex; flex-direction: column;
+  padding-top: env(safe-area-inset-top);
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+}
 .topbar {
   display: flex; justify-content: space-between; align-items: center; gap: 0.8rem;
   padding: 0.7rem 1.1rem 0.55rem; border-bottom: 1px solid var(--line);
@@ -64,15 +69,22 @@ a { color: var(--leaf); }
   border-radius: 999px; padding: 0.1rem 0.5rem; font-size: 0.75rem;
 }
 .nav {
-  display: flex; gap: 0.4rem; overflow-x: auto; padding: 0.7rem 1rem;
-  border-bottom: 1px solid var(--line); background: var(--nav);
+  position: sticky; bottom: 0; z-index: 5;
+  display: flex; gap: 0.25rem; justify-content: space-around;
+  padding: 0.4rem 0.4rem calc(0.4rem + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--line); background: var(--nav);
 }
 .nav a, .nav button.linkish {
-  text-decoration: none; color: var(--ink); padding: 0.35rem 0.7rem;
-  border-radius: 999px; border: 1px solid transparent; background: transparent;
+  flex: 1; min-height: 44px; min-width: 44px;
+  display: inline-flex; align-items: center; justify-content: center;
+  text-decoration: none; color: var(--ink); padding: 0.45rem 0.25rem;
+  border-radius: 12px; border: 1px solid transparent; background: transparent;
+  font-size: 0.82rem; text-align: center;
 }
 .nav a.active { background: var(--card); border-color: var(--line); }
-main { padding: 1rem; flex: 1; width: min(760px, 100%); margin: 0 auto; }
+main {
+  padding: 1rem 1rem 1.2rem; flex: 1; width: min(760px, 100%); margin: 0 auto;
+}
 .card {
   background: var(--card); border: 1px solid var(--line); border-radius: 16px;
   padding: 1rem; box-shadow: var(--shadow); margin-bottom: 0.9rem;
@@ -84,13 +96,18 @@ p { margin: 0 0 0.7rem; }
 .stack { display: grid; gap: 0.6rem; }
 label { display: grid; gap: 0.25rem; font-size: 0.95rem; }
 input, select, textarea {
-  width: 100%; padding: 0.55rem 0.65rem; border-radius: 10px;
+  width: 100%; min-height: 44px; padding: 0.55rem 0.65rem; border-radius: 10px;
   border: 1px solid var(--line); background: white; color: var(--ink);
 }
+input[type="checkbox"] { width: 1.25rem; height: 1.25rem; min-height: 1.25rem; }
 button, .button {
-  border: 0; border-radius: 999px; padding: 0.55rem 0.95rem;
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: 44px; min-width: 44px; border: 0; border-radius: 999px; padding: 0.55rem 0.95rem;
   background: var(--accent); color: var(--accent-ink); cursor: pointer;
 }
+.tap { min-height: 44px; }
+label.tap { min-height: 44px; }
+.meal a { display: inline-flex; align-items: center; min-height: 44px; }
 button.secondary { background: var(--secondary); color: var(--ink); }
 button.danger { background: var(--danger); }
 button:disabled { opacity: 0.55; cursor: not-allowed; }
@@ -113,14 +130,20 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
 :root[data-theme="admin"] .offline { background: #ead7a4; color: #4d3b10; }
 .error { color: var(--danger); }
 .button.main-action, .main-action {
-  display: inline-block; text-align: center; text-decoration: none;
+  display: inline-flex; align-items: center; justify-content: center;
+  text-align: center; text-decoration: none;
   background: var(--accent); color: var(--accent-ink);
 }
 .score { display: flex; gap: 0.35rem; }
 .score button { background: var(--secondary); color: var(--ink); }
 .score button.picked { background: var(--leaf); color: white; }
 .center-screen {
-  min-height: 100svh; display: grid; place-items: center; padding: 1.2rem;
+  min-height: 100svh; display: grid; place-items: center;
+  padding:
+    max(1.2rem, env(safe-area-inset-top))
+    max(1.2rem, env(safe-area-inset-right))
+    max(1.2rem, env(safe-area-inset-bottom))
+    max(1.2rem, env(safe-area-inset-left));
 }
 .center-screen .card { width: min(460px, 100%); }
 .center-screen .brand { text-align: center; }
@@ -134,4 +157,11 @@ pre.plain { white-space: pre-wrap; font-family: inherit; margin: 0; }
   .topbar { padding: 0.55rem 0.8rem 0.45rem; }
   .brand-logo-header { width: min(188px, 54vw); }
   .brand-logo-hero { width: min(280px, 100%); }
+  main { padding-left: 0.75rem; padding-right: 0.75rem; }
+}
+
+@media (max-width: 360px) {
+  .nav a { font-size: 0.72rem; padding: 0.4rem 0.1rem; }
+  .who { font-size: 0.85rem; }
+  h1 { font-size: 1.35rem; }
 }

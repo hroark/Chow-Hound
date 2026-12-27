@@ -62,7 +62,7 @@ Without those frontend values, `npm run dev` still starts and explains which nam
 Do these in the dashboard. Keep keys on your machine. Do not paste them into chat.
 
 1. Open the existing project named `chow-hound`. Do not use Firebase.
-2. In the SQL editor, run `supabase/migrations/20261226180000_phase1.sql`, then `supabase/migrations/20261226210000_connect.sql`, then `supabase/migrations/20261227120000_dinner_round.sql`.
+2. In the SQL editor, run `supabase/migrations/20261226180000_phase1.sql`, then `supabase/migrations/20261226210000_connect.sql`, then `supabase/migrations/20261227120000_dinner_round.sql`, then `supabase/migrations/20261227180000_round_followup.sql`.
 3. Confirm Storage has a private `import-zips` bucket that allows files of at least 64 MB so the 51 MB sample zip fits.
 4. Authentication → Providers: keep Email enabled. Turn off public sign-ups. First-run setup and the admin login create accounts through Edge Functions.
 5. Authentication → Sessions: leave JWT expiry at the default of about 1 hour. The app refreshes the session on use. If the plan offers an inactivity timeout, 90 days matches the household sliding sign-in.
@@ -99,4 +99,4 @@ Admin uploads a Recipe Keeper zip. The importer reads `recipes.html`, including 
 npm test
 ```
 
-Tests cover thumbs scoring, suggestion and voting deadlines, reminder timing, import matching on `recipeId`, ignoring images, rejecting non-admin import, zip-slip rejection, the 30-day history screen, frontend public-key names, and the function copies of shared modules.
+Tests cover thumbs scoring, suggestion and voting deadlines, reminder timing, blank or invalid deadlines, published-menu visibility, paged reads that do not stop at one page, import matching on `recipeId`, ignoring images, rejecting non-admin import, zip-slip rejection, the 30-day history screen, frontend public-key names, and the function copies of shared modules.

@@ -35,8 +35,29 @@ Deno.serve(async (req) => {
       kind?: 'dinner' | 'leftovers' | 'eating_out' | 'no_plan'
     }
 
-    if (body.action === 'suggest' || body.action === 'vote') {
+    if (body.action === 'suggest' || body.action === 'vote' || body.action === 'remove_dinner') {
       const { admin, profile } = await requireUser(req)
+      if (body.action === 'remove_dinner') {
+        if (!body.dinner_id) throw new ResponseError('Choose a dinner to remove.', 400)
+        const { data: dinner } = await admin
+          .from('round_dinners')
+          .select('id, round_id, suggested_by, from_pot')
+          .eq('id', body.dinner_id)
+          .maybeSingle()
+        if (!dinner || !dinner.from_pot) throw new ResponseError('That dinner is not in this Pot.', 400)
+        const round = await currentRound(admin, dinner.round_id)
+        const votingStillOpen = round.status === 'voting' && new Date().getTime() < new Date(round.vote_closes_at).getTime()
+        if (round.status !== 'suggesting' && !votingStillOpen) {
+          throw new ResponseError('A dinner can be removed only before voting closes.', 400)
+        }
+        if (dinner.suggested_by !== profile.id && !profile.is_admin) {
+          throw new ResponseError('Only the person who suggested this dinner, or the cook, can remove it.', 403)
+        }
+        await admin.from('round_votes').delete().eq('dinner_id', dinner.id)
+        const { error } = await admin.from('round_dinners').delete().eq('id', dinner.id)
+        if (error) throw error
+        return jsonResponse({ ok: true })
+      }
       if (body.action === 'suggest') {
         const round = await currentRound(admin, body.round_id)
         if (!canAcceptSuggestion({
@@ -301,10 +322,15 @@ async function findOrCreateMeal(
   admin: Awaited<ReturnType<typeof requireUser>>['admin'],
   name: string,
 ) {
-  const { data: meals } = await admin.from('meals').select('id, name, is_archived, created_at').eq('is_archived', false)
-  const existing = (meals ?? [])
-    .filter((meal) => meal.name.toLowerCase() === name.toLowerCase())
-    .sort((a, b) => a.created_at.localeCompare(b.created_at))[0]
+  const escaped = name.replace(/[%_\\]/g, '\\$&')
+  const { data: meals } = await admin
+    .from('meals')
+    .select('id, name, is_archived, created_at')
+    .eq('is_archived', false)
+    .ilike('name', escaped)
+    .order('created_at')
+    .limit(20)
+  const existing = (meals ?? []).find((meal) => meal.name.toLowerCase() === name.toLowerCase())
   if (existing) return existing
   const { data: created, error } = await admin.from('meals').insert({ name }).select('id, name, is_archived, created_at').single()
   if (error || !created) throw error ?? new Error('Could not add that dish.')

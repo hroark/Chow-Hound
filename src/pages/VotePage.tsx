@@ -52,6 +52,15 @@ export function VotePage() {
             <button type="button" className={mine[dinner.id] === 1 ? 'picked' : ''} onClick={() => void vote(dinner.id, 1)}>Thumbs up</button>
             <button type="button" className={mine[dinner.id] === -1 ? 'picked' : ''} onClick={() => void vote(dinner.id, -1)}>Thumbs down</button>
           </div>
+          {dinner.suggested_by === profile?.id || profile?.is_admin ? (
+            <button
+              type="button"
+              className="secondary"
+              onClick={() => void invokeFunction('dinner-round', { action: 'remove_dinner', dinner_id: dinner.id }).then(() => load()).catch((err: unknown) => setError(err instanceof Error ? err.message : 'Could not remove that dinner.'))}
+            >
+              Remove from the Pot
+            </button>
+          ) : null}
         </div>
       ))}
       {error ? <p className="error">{error}</p> : null}

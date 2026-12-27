@@ -93,14 +93,6 @@ function Gate() {
           {isAdmin ? <span className="role-pill">Admin</span> : null}
         </div>
       </header>
-      <nav className="nav">
-        <NavLink to="/" end>Home</NavLink>
-        <NavLink to="/recipes">Recipes</NavLink>
-        <NavLink to="/history">History</NavLink>
-        <NavLink to="/messages">Talk</NavLink>
-        <NavLink to="/account">Account</NavLink>
-        {isAdmin ? <NavLink to="/admin">Admin</NavLink> : null}
-      </nav>
       <main>
         <Routes>
           <Route path="/" element={<HomePage />} />
@@ -119,6 +111,14 @@ function Gate() {
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>
+      <nav className="nav">
+        <NavLink to="/" end>Home</NavLink>
+        <NavLink to="/recipes">Recipes</NavLink>
+        <NavLink to="/history">History</NavLink>
+        <NavLink to="/messages">Talk</NavLink>
+        <NavLink to="/account">Account</NavLink>
+        {isAdmin ? <NavLink to="/admin">Admin</NavLink> : null}
+      </nav>
     </div>
   )
 }

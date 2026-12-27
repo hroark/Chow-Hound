@@ -1,4 +1,6 @@
 import { getSupabase } from './supabase.ts'
+import { fetchAllRows } from './pages.ts'
+import { chicagoYmd } from '../shared/chicago.ts'
 import { rankDinners, scoreDinners, votedDinnerCount, type RankedDinner } from '../shared/vote.ts'
 import type { DinnerRound, RoundDinner, RoundDinnerDish, RoundNight, RoundVote } from './types.ts'
 
@@ -11,33 +13,57 @@ export type RoundBundle = {
   nights: RoundNight[]
 }
 
-export async function loadCurrentRound(): Promise<RoundBundle> {
+const emptyBundle: RoundBundle = { round: null, dates: [], dinners: [], dishes: [], votes: [], nights: [] }
+
+export async function loadRoundBundle(round: DinnerRound): Promise<RoundBundle> {
   const supabase = getSupabase()
-  const { data: current } = await supabase.from('dinner_rounds').select('*').neq('status', 'published').maybeSingle()
-  const round = (current as DinnerRound | null)
-    ?? ((await supabase.from('dinner_rounds').select('*').eq('status', 'published').order('published_at', { ascending: false }).limit(1).maybeSingle()).data as DinnerRound | null)
-  if (!round) {
-    return { round: null, dates: [], dinners: [], dishes: [], votes: [], nights: [] }
-  }
-  const [dateRes, dinnerRes, voteRes, nightRes] = await Promise.all([
-    supabase.from('round_dates').select('planned_on').eq('round_id', round.id).order('planned_on'),
-    supabase.from('round_dinners').select('*').eq('round_id', round.id).order('created_at'),
-    supabase.from('round_votes').select('*'),
-    supabase.from('round_nights').select('*').eq('round_id', round.id).order('planned_on'),
+  const [dates, dinners, nights] = await Promise.all([
+    fetchAllRows<{ planned_on: string }>((from, to) =>
+      supabase.from('round_dates').select('planned_on').eq('round_id', round.id).order('planned_on').range(from, to),
+    ),
+    fetchAllRows<RoundDinner>((from, to) =>
+      supabase.from('round_dinners').select('*').eq('round_id', round.id).order('created_at').range(from, to),
+    ),
+    fetchAllRows<RoundNight>((from, to) =>
+      supabase.from('round_nights').select('*').eq('round_id', round.id).order('planned_on').range(from, to),
+    ),
   ])
-  const dinners = (dinnerRes.data ?? []) as RoundDinner[]
   const dinnerIds = dinners.map((dinner) => dinner.id)
-  const dishRes = dinnerIds.length === 0
-    ? { data: [] }
-    : await supabase.from('round_dinner_dishes').select('*').in('dinner_id', dinnerIds).order('sort_order')
+  const dishes = dinnerIds.length === 0
+    ? []
+    : await fetchAllRows<RoundDinnerDish>((from, to) =>
+      supabase.from('round_dinner_dishes').select('*').in('dinner_id', dinnerIds).order('sort_order').range(from, to),
+    )
+  const votes = dinnerIds.length === 0
+    ? []
+    : await fetchAllRows<RoundVote>((from, to) =>
+      supabase.from('round_votes').select('*').in('dinner_id', dinnerIds).order('dinner_id').order('user_id').range(from, to),
+    )
   return {
     round,
-    dates: ((dateRes.data ?? []) as { planned_on: string }[]).map((row) => row.planned_on),
+    dates: dates.map((row) => row.planned_on),
     dinners,
-    dishes: (dishRes.data ?? []) as RoundDinnerDish[],
-    votes: ((voteRes.data ?? []) as RoundVote[]).filter((vote) => dinnerIds.includes(vote.dinner_id)),
-    nights: (nightRes.data ?? []) as RoundNight[],
+    dishes,
+    votes,
+    nights,
   }
+}
+
+export async function loadCurrentRound(): Promise<RoundBundle> {
+  const { data, error } = await getSupabase().from('dinner_rounds').select('*').neq('status', 'published').maybeSingle()
+  if (error) throw new Error(error.message)
+  if (!data) return emptyBundle
+  return loadRoundBundle(data as DinnerRound)
+}
+
+export async function loadPublishedMenu(): Promise<RoundBundle> {
+  const { data: roundId, error } = await getSupabase().rpc('active_published_round_id')
+  if (error) throw new Error(error.message)
+  if (!roundId) return emptyBundle
+  const { data, error: roundError } = await getSupabase().from('dinner_rounds').select('*').eq('id', roundId).maybeSingle()
+  if (roundError) throw new Error(roundError.message)
+  if (!data) return emptyBundle
+  return loadRoundBundle(data as DinnerRound)
 }
 
 export function potDinners(dinners: RoundDinner[]): RoundDinner[] {
@@ -89,4 +115,14 @@ export function stageLabel(status: DinnerRound['status'] | undefined): string {
   if (status === 'results') return 'Results'
   if (status === 'planning') return 'Planning'
   return 'Menu published'
+}
+
+export function menuStillVisible(dates: string[], todayChicago: string = chicagoYmd()): boolean {
+  if (dates.length === 0) return false
+  return dates[dates.length - 1] >= todayChicago
+}
+
+export function dishesForDinner(bundle: RoundBundle, dinnerId: string | null): RoundDinnerDish[] {
+  if (!dinnerId) return []
+  return bundle.dishes.filter((dish) => dish.dinner_id === dinnerId).sort((a, b) => a.sort_order - b.sort_order)
 }

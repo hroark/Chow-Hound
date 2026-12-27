@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { MealSearch } from '../components/MealSearch.tsx'
 import { useAuth } from '../auth/AuthProvider.tsx'
 import { getSupabase, invokeFunction } from '../lib/supabase.ts'
 import { loadCurrentRound, rankedResults, type RoundBundle } from '../lib/round.ts'
@@ -8,38 +9,31 @@ import type { Meal, NightKind } from '../lib/types.ts'
 export function PlanPage() {
   const { profile } = useAuth()
   const [bundle, setBundle] = useState<RoundBundle | null>(null)
-  const [meals, setMeals] = useState<Meal[]>([])
   const [voterCount, setVoterCount] = useState(0)
-  const [query, setQuery] = useState('')
-  const [picked, setPicked] = useState<string[]>([])
+  const [picked, setPicked] = useState<Meal[]>([])
   const [newName, setNewName] = useState('')
   const [error, setError] = useState('')
 
   async function load() {
-    const [next, mealRes, people] = await Promise.all([
+    const [next, people] = await Promise.all([
       loadCurrentRound(),
-      getSupabase().from('meals').select('*').eq('is_archived', false).order('name'),
       getSupabase().from('profiles').select('id', { count: 'exact', head: true }).eq('is_active', true),
     ])
     setBundle(next)
-    setMeals((mealRes.data ?? []) as Meal[])
     setVoterCount(people.count ?? 0)
   }
 
   useEffect(() => { void load().catch((err: unknown) => setError(err instanceof Error ? err.message : 'Could not load planning.')) }, [])
-
-  const visible = useMemo(() => {
-    const needle = query.trim().toLowerCase()
-    return meals.filter((meal) => !needle || meal.name.toLowerCase().includes(needle)).slice(0, 30)
-  }, [meals, query])
 
   async function run(action: string, body: Record<string, unknown> = {}) {
     setError('')
     try {
       await invokeFunction('dinner-round', { action, round_id: bundle?.round?.id, ...body })
       await load()
+      return true
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not update the plan.')
+      return false
     }
   }
 
@@ -94,19 +88,11 @@ export function PlanPage() {
 
       <div className="card stack">
         <h2>Add a dinner that was not suggested</h2>
-        <label>Search recipes
-          <input value={query} onChange={(e) => setQuery(e.target.value)} />
-        </label>
-        {visible.map((meal) => (
-          <label className="row" key={meal.id}>
-            <input
-              type="checkbox"
-              checked={picked.includes(meal.id)}
-              onChange={(e) => setPicked((current) => e.target.checked ? [...current, meal.id] : current.filter((id) => id !== meal.id))}
-            />
-            {meal.name}
-          </label>
-        ))}
+        <MealSearch
+          picked={picked.map((meal) => meal.id)}
+          onToggle={(meal, checked) => setPicked((current) => checked ? [...current.filter((item) => item.id !== meal.id), meal] : current.filter((item) => item.id !== meal.id))}
+        />
+        {picked.length > 0 ? <p>Picked: {picked.map((meal) => meal.name).join(', ')}</p> : null}
         <label>New dish name
           <input value={newName} onChange={(e) => setNewName(e.target.value)} />
         </label>
@@ -114,9 +100,13 @@ export function PlanPage() {
           type="button"
           className="secondary"
           onClick={() => void run('add_plan_dinner', {
-            meal_ids: picked,
+            meal_ids: picked.map((meal) => meal.id),
             new_names: newName.trim() ? [newName.trim()] : [],
-          }).then(() => { setPicked([]); setNewName('') })}
+          }).then((ok) => {
+            if (!ok) return
+            setPicked([])
+            setNewName('')
+          })}
         >
           Add dinner
         </button>

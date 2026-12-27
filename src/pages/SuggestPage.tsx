@@ -1,33 +1,24 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { getSupabase, invokeFunction } from '../lib/supabase.ts'
+import { MealSearch } from '../components/MealSearch.tsx'
+import { useAuth } from '../auth/AuthProvider.tsx'
+import { invokeFunction } from '../lib/supabase.ts'
 import { loadCurrentRound, potDinners, type RoundBundle } from '../lib/round.ts'
 import type { Meal } from '../lib/types.ts'
 
 export function SuggestPage() {
+  const { profile } = useAuth()
   const [bundle, setBundle] = useState<RoundBundle | null>(null)
-  const [meals, setMeals] = useState<Meal[]>([])
-  const [query, setQuery] = useState('')
-  const [picked, setPicked] = useState<string[]>([])
+  const [picked, setPicked] = useState<Meal[]>([])
   const [newName, setNewName] = useState('')
   const [newNames, setNewNames] = useState<string[]>([])
   const [error, setError] = useState('')
 
   async function load() {
-    const [next, mealRes] = await Promise.all([
-      loadCurrentRound(),
-      getSupabase().from('meals').select('*').eq('is_archived', false).order('name'),
-    ])
-    setBundle(next)
-    setMeals((mealRes.data ?? []) as Meal[])
+    setBundle(await loadCurrentRound())
   }
 
   useEffect(() => { void load().catch((err: unknown) => setError(err instanceof Error ? err.message : 'Could not load suggestions.')) }, [])
-
-  const visible = useMemo(() => {
-    const needle = query.trim().toLowerCase()
-    return meals.filter((meal) => !needle || meal.name.toLowerCase().includes(needle)).slice(0, 40)
-  }, [meals, query])
 
   async function submit(event: FormEvent) {
     event.preventDefault()
@@ -36,7 +27,7 @@ export function SuggestPage() {
       await invokeFunction('dinner-round', {
         action: 'suggest',
         round_id: bundle?.round?.id,
-        meal_ids: picked,
+        meal_ids: picked.map((meal) => meal.id),
         new_names: newNames,
       })
       setPicked([])
@@ -45,6 +36,16 @@ export function SuggestPage() {
       await load()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not add that dinner.')
+    }
+  }
+
+  async function removeDinner(dinnerId: string) {
+    setError('')
+    try {
+      await invokeFunction('dinner-round', { action: 'remove_dinner', dinner_id: dinnerId })
+      await load()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not remove that dinner.')
     }
   }
 
@@ -66,22 +67,21 @@ export function SuggestPage() {
       <div className="card">
         <h2>The Pot</h2>
         {potDinners(bundle.dinners).length === 0 ? <p>No dinners yet.</p> : null}
-        {potDinners(bundle.dinners).map((dinner) => <p key={dinner.id}>{dinner.display_name}</p>)}
+        {potDinners(bundle.dinners).map((dinner) => (
+          <div className="meal" key={dinner.id}>
+            <strong>{dinner.display_name}</strong>
+            {dinner.suggested_by === profile?.id || profile?.is_admin ? (
+              <button type="button" className="secondary" onClick={() => void removeDinner(dinner.id)}>Remove</button>
+            ) : null}
+          </div>
+        ))}
       </div>
       <form className="card stack" onSubmit={(event) => void submit(event)}>
-        <label>Search recipes
-          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Meal name" />
-        </label>
-        {visible.map((meal) => (
-          <label className="row" key={meal.id}>
-            <input
-              type="checkbox"
-              checked={picked.includes(meal.id)}
-              onChange={(e) => setPicked((current) => e.target.checked ? [...current, meal.id] : current.filter((id) => id !== meal.id))}
-            />
-            {meal.name}
-          </label>
-        ))}
+        <MealSearch
+          picked={picked.map((meal) => meal.id)}
+          onToggle={(meal, checked) => setPicked((current) => checked ? [...current.filter((item) => item.id !== meal.id), meal] : current.filter((item) => item.id !== meal.id))}
+        />
+        {picked.length > 0 ? <p>Picked: {picked.map((meal) => meal.name).join(', ')}</p> : null}
         <label>New dish name
           <input value={newName} onChange={(e) => setNewName(e.target.value)} />
         </label>

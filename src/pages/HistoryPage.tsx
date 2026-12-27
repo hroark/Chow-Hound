@@ -1,28 +1,34 @@
 import { useEffect, useState } from 'react'
+import { useAuth } from '../auth/AuthProvider.tsx'
+import { cookedCounts, cookedLabel, fetchAllRows } from '../lib/pages.ts'
 import { getSupabase } from '../lib/supabase.ts'
 import { chicagoYmd } from '../shared/chicago.ts'
 import { filterHistoryLast30Days, historyWindowStart } from '../shared/history.ts'
 import type { HistoryRow } from '../lib/types.ts'
-import { useAuth } from '../auth/AuthProvider.tsx'
 
 export function HistoryPage() {
   const { profile } = useAuth()
   const [rows, setRows] = useState<HistoryRow[]>([])
+  const [counts, setCounts] = useState<Record<string, number>>({})
   const [error, setError] = useState('')
   const today = chicagoYmd()
 
   async function load() {
-    const { data, error: loadError } = await getSupabase()
-      .from('meal_history')
-      .select('*')
-      .gte('cooked_on', historyWindowStart(today))
-      .lte('cooked_on', today)
-      .order('cooked_on', { ascending: false })
-    if (loadError) setError(loadError.message)
-    setRows(filterHistoryLast30Days((data ?? []) as HistoryRow[], today))
+    const data = await fetchAllRows<HistoryRow>((from, to) =>
+      getSupabase()
+        .from('meal_history')
+        .select('*')
+        .gte('cooked_on', historyWindowStart(today))
+        .lte('cooked_on', today)
+        .order('cooked_on', { ascending: false })
+        .range(from, to),
+    )
+    const shown = filterHistoryLast30Days(data, today)
+    setRows(shown)
+    setCounts(await cookedCounts(shown.map((row) => row.meal_id)))
   }
 
-  useEffect(() => { void load() }, [])
+  useEffect(() => { void load().catch((err: unknown) => setError(err instanceof Error ? err.message : 'Could not load history.')) }, [])
 
   async function saveDate(id: string, cookedOn: string) {
     const { error: updateError } = await getSupabase().from('meal_history').update({ cooked_on: cookedOn }).eq('id', id)
@@ -39,7 +45,7 @@ export function HistoryPage() {
   return (
     <section>
       <h1>History</h1>
-      <p className="muted">Meals made in the last 30 days. Older records stay saved.</p>
+      <p className="muted">Meals made in the last 30 days. Older records stay saved. The tally counts every time a meal was marked Made it.</p>
       {error ? <p className="error">{error}</p> : null}
       <div className="card">
         {rows.length === 0 ? <p>No meals recorded in the last 30 days.</p> : null}
@@ -48,6 +54,7 @@ export function HistoryPage() {
             <div>
               <strong>{row.meal_name}</strong>
               <div className="muted">{row.cooked_on}</div>
+              <div className="muted">{cookedLabel(counts[row.meal_id])}</div>
             </div>
             {profile?.is_admin ? (
               <div className="row">
