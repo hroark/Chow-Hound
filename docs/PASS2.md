@@ -12,3 +12,6 @@
 - Keep "Made it", 30-day history, and the all-time tally.
 - Each user can turn notifications on or off for their device.
 - Home stays the only screen for a round.
+- Thumbs can be changed up until the end date.
+- The chef is also a contributor to the Pot. The chef is the final arbiter of what gets picked out of the Pot.
+- The meaning of the second number in a count such as "3 of 5 chosen" is left open for now.
