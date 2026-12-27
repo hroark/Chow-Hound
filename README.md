@@ -91,7 +91,7 @@ Shared vote and import code used by functions lives under `supabase/functions/_s
 
 ## Import notes
 
-Admin uploads a Recipe Keeper zip. The importer reads `recipes.html`, including Zip64 size headers, matches re-imports on `recipeId`, and ignores image files. It rejects zip-slip paths. User-added meals stay separate rows with a null `source_id`.
+Admin uploads a Recipe Keeper zip. The importer reads `recipes.html`, including Zip64 size headers, matches re-imports on `recipeId`, and ignores image files. Every recipe with a `recipeId` and name is imported. Recipes with no categories import with no tags. Categories become tags. Favorite and rating are kept. Notes, nutrition, and images are skipped. It rejects zip-slip paths. User-added meals stay separate rows with a null `source_id`.
 
 ## Tests
 
@@ -99,4 +99,4 @@ Admin uploads a Recipe Keeper zip. The importer reads `recipes.html`, including 
 npm test
 ```
 
-Tests cover thumbs scoring, suggestion and voting deadlines, reminder timing, blank or invalid deadlines, published-menu visibility, showing every still-open published menu earliest first, cook edits to a future published night, locking today and past nights, clearing a published menu after confirmation, the Pot-remove confirmation, picking a date onto the round, treating results and planning as one Home stage, redirecting old round routes to Home, paged reads that do not stop at one page, import matching on `recipeId`, ignoring images, rejecting non-admin import, zip-slip rejection, the 30-day history screen, frontend public-key names, and the function copies of shared modules.
+Tests cover thumbs scoring, suggestion and voting deadlines, reminder timing, blank or invalid deadlines, published-menu visibility, showing every still-open published menu earliest first, cook edits to a future published night, locking today and past nights, clearing a published menu after confirmation, the Pot-remove confirmation, picking a date onto the round, treating results and planning as one Home stage, redirecting old round routes to Home, paged reads that do not stop at one page, import matching on `recipeId`, importing recipes that have no categories, ignoring images, rejecting non-admin import, zip-slip rejection, the 30-day history screen, frontend public-key names, and the function copies of shared modules.
