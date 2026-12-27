@@ -39,7 +39,7 @@ Deno.serve(async (req) => {
           kind: 'vote_reminder',
           title: 'Voting reminder',
           body: 'Finish voting on the dinners in the Pot.',
-          url: '/vote',
+          url: '/',
         })
       }
 

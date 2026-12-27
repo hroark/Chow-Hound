@@ -1,6 +1,6 @@
 import { getSupabase } from './supabase.ts'
 import { fetchAllRows } from './pages.ts'
-import { chicagoYmd } from '../shared/chicago.ts'
+import { addDaysYmd, chicagoYmd } from '../shared/chicago.ts'
 import { rankDinners, scoreDinners, votedDinnerCount, type RankedDinner } from '../shared/vote.ts'
 import type { DinnerRound, RoundDinner, RoundDinnerDish, RoundNight, RoundVote } from './types.ts'
 
@@ -115,13 +115,39 @@ export function formatDates(dates: string[]): string {
   return `${dates[0]} to ${dates[dates.length - 1]}`
 }
 
+export const HOME_REDIRECT_PATHS = ['/suggest', '/vote', '/results', '/plan', '/menu', '/suggestions'] as const
+
+export function upcomingChicagoDates(count = 14, todayChicago: string = chicagoYmd()): string[] {
+  return Array.from({ length: count }, (_, index) => addDaysYmd(todayChicago, index))
+}
+
+export function togglePickedDate(dates: string[], picked: string): string[] {
+  const value = picked.trim()
+  if (!value) return dates
+  if (dates.includes(value)) return dates.filter((item) => item !== value)
+  return [...dates, value].sort()
+}
+
+export function formatPlanDay(ymd: string): string {
+  const [year, month, day] = ymd.split('-').map(Number)
+  return new Intl.DateTimeFormat('en-US', {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    timeZone: 'UTC',
+  }).format(new Date(Date.UTC(year, month - 1, day)))
+}
+
+export function isResultsPlanningStatus(status: DinnerRound['status'] | undefined): boolean {
+  return status === 'results' || status === 'planning' || status === 'empty'
+}
+
 export function stageLabel(status: DinnerRound['status'] | undefined): string {
   if (!status) return 'No round yet'
   if (status === 'suggesting') return 'Suggesting'
   if (status === 'empty') return 'Nothing suggested'
   if (status === 'voting') return 'Voting'
-  if (status === 'results') return 'Results'
-  if (status === 'planning') return 'Planning'
+  if (status === 'results' || status === 'planning') return 'Results'
   return 'Menu published'
 }
 

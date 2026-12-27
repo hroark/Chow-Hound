@@ -143,7 +143,7 @@ Deno.serve(async (req) => {
         kind: 'round_started',
         title: 'Dinner round started',
         body: 'Suggest a dinner for the Pot.',
-        url: '/suggest',
+        url: '/',
       })
       return jsonResponse({ round })
     }
@@ -215,7 +215,7 @@ Deno.serve(async (req) => {
     }
 
     if (body.action === 'add_plan_dinner') {
-      if (round.status !== 'planning' && round.status !== 'empty') {
+      if (round.status !== 'planning' && round.status !== 'results' && round.status !== 'empty') {
         throw new ResponseError('Add a dinner while planning the menu.', 400)
       }
       const dishes = await resolveDishes(admin, body.meal_ids ?? [], body.new_names ?? [], body.dishes)
@@ -224,7 +224,9 @@ Deno.serve(async (req) => {
     }
 
     if (body.action === 'save_night') {
-      if (round.status !== 'planning') throw new ResponseError('Nights can be planned only while the cook is planning.', 400)
+      if (round.status !== 'planning' && round.status !== 'results' && round.status !== 'empty') {
+        throw new ResponseError('Nights can be planned after voting closes.', 400)
+      }
       if (!body.planned_on || !body.kind) throw new ResponseError('Choose a night and what to serve.', 400)
       if (body.kind === 'dinner') {
         if (!body.dinner_id) throw new ResponseError('Choose a dinner for that night.', 400)
@@ -245,7 +247,9 @@ Deno.serve(async (req) => {
     }
 
     if (body.action === 'publish') {
-      if (round.status !== 'planning') throw new ResponseError('Publish after the nights are planned.', 400)
+      if (round.status !== 'planning' && round.status !== 'results' && round.status !== 'empty') {
+        throw new ResponseError('Publish after the nights are planned.', 400)
+      }
       const { data: nights } = await admin.from('round_nights').select('planned_on, kind').eq('round_id', round.id)
       if (!nights || nights.length === 0 || nights.some((night) => !night.kind)) {
         throw new ResponseError('Assign every night before publishing.', 400)
@@ -263,7 +267,7 @@ Deno.serve(async (req) => {
         kind: 'menu_published',
         title: 'Menu published',
         body: 'The dinner menu is ready.',
-        url: '/menu',
+        url: '/',
       })
       return jsonResponse({ round: published })
     }

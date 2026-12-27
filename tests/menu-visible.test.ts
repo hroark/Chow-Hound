@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import { cookedLabel } from '../src/lib/pages.ts'
-import { menuStillVisible, openPublishedMenus, POT_REMOVE_CONFIRM, type RoundBundle } from '../src/lib/round.ts'
+import {
+  HOME_REDIRECT_PATHS,
+  isResultsPlanningStatus,
+  menuStillVisible,
+  openPublishedMenus,
+  POT_REMOVE_CONFIRM,
+  stageLabel,
+  togglePickedDate,
+  upcomingChicagoDates,
+  type RoundBundle,
+} from '../src/lib/round.ts'
 
 function menu(id: string, dates: string[], publishedAt: string): RoundBundle {
   return {
@@ -47,6 +57,34 @@ describe('published menu visibility', () => {
 describe('pot remove confirmation', () => {
   it('says the dinner votes will be deleted too', () => {
     expect(POT_REMOVE_CONFIRM).toBe('Remove this dinner from the Pot? Its votes will be deleted too.')
+  })
+})
+
+describe('home dinner round helpers', () => {
+  it('offers the next 14 Chicago days and toggles a tapped night', () => {
+    expect(upcomingChicagoDates(14, '2026-12-28')).toEqual([
+      '2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31',
+      '2027-01-01', '2027-01-02', '2027-01-03', '2027-01-04',
+      '2027-01-05', '2027-01-06', '2027-01-07', '2027-01-08',
+      '2027-01-09', '2027-01-10',
+    ])
+    expect(togglePickedDate([], '2026-12-28')).toEqual(['2026-12-28'])
+    expect(togglePickedDate(['2026-12-29'], '2026-12-28')).toEqual(['2026-12-28', '2026-12-29'])
+    expect(togglePickedDate(['2026-12-28', '2026-12-29'], '2026-12-28')).toEqual(['2026-12-29'])
+    expect(togglePickedDate(['2026-12-28'], '')).toEqual(['2026-12-28'])
+  })
+
+  it('treats results, planning, and an empty Pot as one Home stage', () => {
+    expect(isResultsPlanningStatus('results')).toBe(true)
+    expect(isResultsPlanningStatus('planning')).toBe(true)
+    expect(isResultsPlanningStatus('empty')).toBe(true)
+    expect(isResultsPlanningStatus('voting')).toBe(false)
+    expect(stageLabel('results')).toBe('Results')
+    expect(stageLabel('planning')).toBe('Results')
+  })
+
+  it('sends the old round routes back to Home', () => {
+    expect([...HOME_REDIRECT_PATHS]).toEqual(['/suggest', '/vote', '/results', '/plan', '/menu', '/suggestions'])
   })
 })
 

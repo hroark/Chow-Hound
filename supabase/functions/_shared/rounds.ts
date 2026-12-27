@@ -63,7 +63,7 @@ export async function closeSuggestions(admin: SupabaseClient, roundId: string): 
     kind: 'vote_open',
     title: 'Voting is open',
     body: 'Vote thumbs up or thumbs down on each dinner.',
-    url: '/vote',
+    url: '/',
   })
   return voting as DinnerRound
 }
@@ -86,7 +86,7 @@ export async function closeVoting(admin: SupabaseClient, roundId: string): Promi
     kind: 'vote_results',
     title: 'Results are ready',
     body: 'See the ranked dinner scores.',
-    url: '/results',
+    url: '/',
   })
   return closed as DinnerRound
 }
