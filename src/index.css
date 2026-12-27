@@ -110,6 +110,17 @@ label.tap { min-height: 44px; }
 .meal a { display: inline-flex; align-items: center; min-height: 44px; }
 button.secondary { background: var(--secondary); color: var(--ink); }
 button.danger { background: var(--danger); }
+button.warning {
+  background: transparent;
+  color: var(--danger);
+  border: 1px solid var(--danger);
+}
+.danger-zone {
+  border: 1px solid var(--danger);
+  border-radius: 12px;
+  padding: 0.9rem;
+  margin-top: 0.4rem;
+}
 button:disabled { opacity: 0.55; cursor: not-allowed; }
 .meal {
   display: flex; justify-content: space-between; gap: 0.8rem; align-items: start;

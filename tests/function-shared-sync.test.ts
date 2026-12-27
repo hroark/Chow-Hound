@@ -13,6 +13,10 @@ describe('Edge Function shared copies', () => {
     expect(read('supabase/functions/_shared/vote.ts')).toBe(read('src/shared/vote.ts'))
   })
 
+  it('keeps published-menu rules in sync with the frontend module', () => {
+    expect(read('supabase/functions/_shared/menu.ts')).toBe(read('src/shared/menu.ts'))
+  })
+
   it('keeps Recipe Keeper import helpers in sync with the frontend modules', () => {
     const files = readdirSync(join(root, 'src/shared/import')).filter((name) => name.endsWith('.ts') && name !== 'readZip.ts')
     expect(files.length).toBeGreaterThan(0)

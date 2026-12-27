@@ -1,13 +1,18 @@
 import { useEffect, useState } from 'react'
+import { PublishedMenuCook } from './PublishedMenuCook.tsx'
 import { fetchAllRows } from '../lib/pages.ts'
 import { getSupabase } from '../lib/supabase.ts'
 import { dishesForDinner, formatPlanDay, madeItAvailable, nightLabel, showPublishedDinnerName, type RoundBundle } from '../lib/round.ts'
 
 export function PublishedMenus({
   menus,
+  isCook,
+  onReload,
   onError,
 }: {
   menus: RoundBundle[]
+  isCook: boolean
+  onReload: () => Promise<void>
   onError: (message: string) => void
 }) {
   const [madeToday, setMadeToday] = useState<string[]>([])
@@ -84,6 +89,14 @@ export function PublishedMenus({
               </div>
             )
           })}
+          {isCook ? (
+            <PublishedMenuCook
+              bundle={bundle}
+              today={today}
+              onReload={onReload}
+              onError={onError}
+            />
+          ) : null}
         </div>
       ))}
     </>

@@ -9,7 +9,7 @@ The main logo is `src/shared/Saucy Chow Hound Chef Logo.png`. The app badge is `
 ## What the app includes
 
 - First-run setup for three accounts, then email and password sign-in
-- A dinner round on Home: the cook starts dates and deadlines, anyone suggests dinners into the Pot, the household votes thumbs up or down, ranked scores and night choices appear together, and the cook publishes the menu. Old Suggest, Vote, Results, Plan, and Menu addresses open Home.
+- A dinner round on Home: the cook starts dates and deadlines, anyone suggests dinners into the Pot, the household votes thumbs up or down, ranked scores and night choices appear together, and the cook publishes the menu. After publish, the cook can change a future night and republish, or clear the whole menu. Today and past nights stay locked. Old Suggest, Vote, Results, Plan, and Menu addresses open Home.
 - Recipe library with search, tags, and household favorites
 - Made it, with a history screen limited to the last 30 America/Chicago days
 - Meal-only household messages
@@ -99,4 +99,4 @@ Admin uploads a Recipe Keeper zip. The importer reads `recipes.html`, including 
 npm test
 ```
 
-Tests cover thumbs scoring, suggestion and voting deadlines, reminder timing, blank or invalid deadlines, published-menu visibility, showing every still-open published menu earliest first, the Pot-remove confirmation, picking a date onto the round, treating results and planning as one Home stage, redirecting old round routes to Home, paged reads that do not stop at one page, import matching on `recipeId`, ignoring images, rejecting non-admin import, zip-slip rejection, the 30-day history screen, frontend public-key names, and the function copies of shared modules.
+Tests cover thumbs scoring, suggestion and voting deadlines, reminder timing, blank or invalid deadlines, published-menu visibility, showing every still-open published menu earliest first, cook edits to a future published night, locking today and past nights, clearing a published menu after confirmation, the Pot-remove confirmation, picking a date onto the round, treating results and planning as one Home stage, redirecting old round routes to Home, paged reads that do not stop at one page, import matching on `recipeId`, ignoring images, rejecting non-admin import, zip-slip rejection, the 30-day history screen, frontend public-key names, and the function copies of shared modules.
