@@ -212,7 +212,7 @@ export function HomePage() {
         </div>
       )}
 
-      <PublishedMenus menus={menus} onError={reportError} />
+      <PublishedMenus menus={menus} isCook={isCook} onReload={load} onError={reportError} />
     </section>
   )
 }

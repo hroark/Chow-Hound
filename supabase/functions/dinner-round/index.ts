@@ -13,8 +13,16 @@ import {
   dinnerDisplayName,
   isThumb,
 } from '../_shared/vote.ts'
+import {
+  chicagoTodayYmd,
+  isPublishedNightKind,
+  validatePublishedMenuActor,
+  validatePublishedNightChanges,
+  type PublishedNightChange,
+} from '../_shared/menu.ts'
 
 type DishInput = { meal_id?: string; name?: string }
+type NightChangeInput = { planned_on?: string; kind?: string; dinner_id?: string | null }
 
 Deno.serve(async (req) => {
   const options = handleOptions(req)
@@ -33,6 +41,7 @@ Deno.serve(async (req) => {
       score?: number
       planned_on?: string
       kind?: 'dinner' | 'leftovers' | 'eating_out' | 'no_plan'
+      nights?: NightChangeInput[]
     }
 
     if (body.action === 'suggest' || body.action === 'vote' || body.action === 'remove_dinner') {
@@ -102,6 +111,68 @@ Deno.serve(async (req) => {
     }
 
     const { admin, profile } = await requireAdmin(req)
+
+    if (body.action === 'republish_menu' || body.action === 'clear_published_menu' || body.action === 'add_published_dinner') {
+      if (!body.round_id) throw new ResponseError('Choose a published menu.', 400)
+      const published = await publishedRound(admin, body.round_id)
+      const actorError = validatePublishedMenuActor({ isCook: profile.is_admin, status: published.status })
+      if (actorError) throw new ResponseError(actorError, profile.is_admin ? 400 : 403)
+
+      if (body.action === 'clear_published_menu') {
+        const { error } = await admin.from('dinner_rounds').delete().eq('id', published.id).eq('status', 'published')
+        if (error) throw error
+        return jsonResponse({ ok: true })
+      }
+
+      if (body.action === 'add_published_dinner') {
+        const dishes = await resolveDishes(admin, body.meal_ids ?? [], body.new_names ?? [], body.dishes)
+        const dinner = await insertDinner(admin, published.id, profile.id, dishes, false)
+        return jsonResponse({ dinner })
+      }
+
+      const changes = parsePublishedNightChanges(body.nights ?? [])
+      const { data: dates } = await admin.from('round_dates').select('planned_on').eq('round_id', published.id)
+      const roundDates = (dates ?? []).map((row) => row.planned_on)
+      const changeError = validatePublishedNightChanges({
+        isCook: profile.is_admin,
+        status: published.status,
+        todayChicago: chicagoTodayYmd(),
+        roundDates,
+        changes,
+      })
+      if (changeError) throw new ResponseError(changeError, 400)
+
+      for (const change of changes) {
+        if (change.kind !== 'dinner') continue
+        const { data: dinner } = await admin
+          .from('round_dinners')
+          .select('id')
+          .eq('id', change.dinner_id)
+          .eq('round_id', published.id)
+          .maybeSingle()
+        if (!dinner) throw new ResponseError('That dinner is not available for this round.', 400)
+      }
+      for (const change of changes) {
+        const { error } = await admin.from('round_nights').update({
+          kind: change.kind,
+          dinner_id: change.kind === 'dinner' ? change.dinner_id : null,
+        }).eq('round_id', published.id).eq('planned_on', change.planned_on)
+        if (error) throw error
+      }
+
+      const { data: nights } = await admin.from('round_nights').select('planned_on, kind').eq('round_id', published.id)
+      if (!nights || nights.length === 0 || nights.some((night) => !night.kind)) {
+        throw new ResponseError('Assign every night before republishing.', 400)
+      }
+      const { data: republished } = await admin
+        .from('dinner_rounds')
+        .update({ published_at: new Date().toISOString() })
+        .eq('id', published.id)
+        .eq('status', 'published')
+        .select('*')
+        .single()
+      return jsonResponse({ round: republished })
+    }
 
     if (body.action === 'start') {
       const dates = [...new Set((body.dates ?? []).map((value) => value.trim()).filter(Boolean))].sort()
@@ -285,6 +356,27 @@ async function currentRound(admin: Awaited<ReturnType<typeof requireUser>>['admi
     : await query.neq('status', 'published').maybeSingle()
   if (error || !data) throw new ResponseError('No dinner round is in progress.', 400)
   return data as DinnerRound
+}
+
+async function publishedRound(admin: Awaited<ReturnType<typeof requireUser>>['admin'], roundId: string): Promise<DinnerRound> {
+  const { data, error } = await admin.from('dinner_rounds').select('*').eq('id', roundId).maybeSingle()
+  if (error || !data) throw new ResponseError('That published menu was not found.', 400)
+  if (data.status !== 'published') throw new ResponseError('Only a published menu can be changed.', 400)
+  return data as DinnerRound
+}
+
+function parsePublishedNightChanges(nights: NightChangeInput[]): PublishedNightChange[] {
+  return nights.map((night) => {
+    const plannedOn = night.planned_on?.trim() ?? ''
+    if (!plannedOn || !isPublishedNightKind(night.kind)) {
+      throw new ResponseError('Choose a night and what to serve.', 400)
+    }
+    return {
+      planned_on: plannedOn,
+      kind: night.kind,
+      dinner_id: night.kind === 'dinner' ? night.dinner_id ?? null : null,
+    }
+  })
 }
 
 async function resolveDishes(
