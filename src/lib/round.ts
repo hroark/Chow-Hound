@@ -109,6 +109,14 @@ export function nightLabel(kind: RoundNight['kind'], dinnerName?: string): strin
   return 'Not planned yet'
 }
 
+export function madeItAvailable(plannedOn: string, todayChicago: string): boolean {
+  return todayChicago >= plannedOn
+}
+
+export function showPublishedDinnerName(kind: RoundNight['kind'], dishCount: number): boolean {
+  return kind !== 'dinner' || dishCount !== 1
+}
+
 export function formatDates(dates: string[]): string {
   if (dates.length === 0) return 'No dates yet'
   if (dates.length === 1) return dates[0]
