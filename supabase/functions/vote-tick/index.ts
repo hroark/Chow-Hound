@@ -1,8 +1,9 @@
 import { handleOptions, jsonResponse } from '../_shared/cors.ts'
 import { errorResponse, privilegedKeys, requestCredential, serviceClient } from '../_shared/auth.ts'
 import { notifyUsers } from '../_shared/notify.ts'
-import { closeSession, maybeCloseIfComplete } from '../_shared/votes.ts'
-import { reminderInstant } from '../_shared/vote.ts'
+import { closeSuggestions, closeVoting, unfinishedVoterIds } from '../_shared/rounds.ts'
+import { reminderInstant, shouldCloseSuggestions, shouldCloseVoting, shouldSendReminder } from '../_shared/vote.ts'
+import { closeSession } from '../_shared/votes.ts'
 
 Deno.serve(async (req) => {
   const options = handleOptions(req)
@@ -15,54 +16,42 @@ Deno.serve(async (req) => {
     const admin = serviceClient()
     const now = new Date()
 
-    const { data: drafts } = await admin.from('vote_sessions').select('*').eq('status', 'draft')
-    for (const session of drafts ?? []) {
-      if (new Date(session.opens_at).getTime() <= now.getTime()) {
-        const { data: open } = await admin.from('vote_sessions').select('id').eq('status', 'open').maybeSingle()
-        if (open) continue
-        await admin.from('vote_sessions').update({ status: 'open' }).eq('id', session.id)
-        const { data: users } = await admin.from('profiles').select('id').eq('is_active', true)
+    const { data: suggesting } = await admin.from('dinner_rounds').select('*').eq('status', 'suggesting')
+    for (const round of suggesting ?? []) {
+      if (shouldCloseSuggestions({ now, suggestClosesAt: new Date(round.suggest_closes_at) })) {
+        await closeSuggestions(admin, round.id)
+      }
+    }
+
+    const { data: voting } = await admin.from('dinner_rounds').select('*').eq('status', 'voting')
+    for (const round of voting ?? []) {
+      const voteClosesAt = new Date(round.vote_closes_at)
+      const votingOpenedAt = new Date(round.voting_opened_at ?? round.suggest_closes_at)
+      if (shouldSendReminder({
+        now,
+        votingOpenedAt,
+        voteClosesAt,
+        alreadySent: false,
+      }) && now.getTime() >= reminderInstant(votingOpenedAt, voteClosesAt).getTime()) {
         await notifyUsers(admin, {
-          userIds: (users ?? []).map((user) => user.id),
-          sessionId: session.id,
-          kind: 'vote_open',
-          title: 'Chow Hound vote is open',
-          body: 'Score each meal Yes, Maybe, or No.',
+          userIds: await unfinishedVoterIds(admin, round.id),
+          roundId: round.id,
+          kind: 'vote_reminder',
+          title: 'Voting reminder',
+          body: 'Finish voting on the dinners in the Pot.',
           url: '/vote',
         })
+      }
+
+      if (shouldCloseVoting({ now, voteClosesAt })) {
+        await closeVoting(admin, round.id)
       }
     }
 
     const { data: openSessions } = await admin.from('vote_sessions').select('*').eq('status', 'open')
     for (const session of openSessions ?? []) {
-      const reminderAt = reminderInstant(new Date(session.opens_at), new Date(session.closes_at))
-      if (now.getTime() >= reminderAt.getTime() && now.getTime() < new Date(session.closes_at).getTime()) {
-        const { data: users } = await admin.from('profiles').select('id').eq('is_active', true)
-        const unfinished: string[] = []
-        for (const user of users ?? []) {
-          const { data: candidates } = await admin.from('vote_candidates').select('id').eq('session_id', session.id)
-          const ids = (candidates ?? []).map((row) => row.id)
-          const { count } = await admin
-            .from('votes')
-            .select('candidate_id', { count: 'exact', head: true })
-            .eq('user_id', user.id)
-            .in('candidate_id', ids)
-          if ((count ?? 0) < ids.length) unfinished.push(user.id)
-        }
-        await notifyUsers(admin, {
-          userIds: unfinished,
-          sessionId: session.id,
-          kind: 'vote_reminder',
-          title: 'Chow Hound reminder',
-          body: 'The meal vote is still waiting on your scores.',
-          url: '/vote',
-        })
-      }
-
       if (now.getTime() >= new Date(session.closes_at).getTime()) {
         await closeSession(admin, session.id)
-      } else {
-        await maybeCloseIfComplete(admin, session.id)
       }
     }
 

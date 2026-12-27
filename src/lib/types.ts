@@ -66,3 +66,50 @@ export type HistoryRow = {
   cooked_on: string
   recorded_by: string
 }
+
+export type RoundStatus = 'suggesting' | 'empty' | 'voting' | 'results' | 'planning' | 'published'
+
+export type DinnerRound = {
+  id: string
+  status: RoundStatus
+  suggest_closes_at: string
+  vote_closes_at: string
+  voting_opened_at: string | null
+  suggestions_closed_at: string | null
+  created_by: string
+  created_at: string
+  published_at: string | null
+}
+
+export type RoundDinner = {
+  id: string
+  round_id: string
+  suggested_by: string
+  display_name: string
+  dish_key: string
+  from_pot: boolean
+  created_at: string
+}
+
+export type RoundDinnerDish = {
+  dinner_id: string
+  meal_id: string
+  dish_name: string
+  sort_order: number
+}
+
+export type RoundVote = {
+  dinner_id: string
+  user_id: string
+  score: -1 | 1
+  updated_at: string
+}
+
+export type NightKind = 'dinner' | 'leftovers' | 'eating_out' | 'no_plan'
+
+export type RoundNight = {
+  round_id: string
+  planned_on: string
+  kind: NightKind | null
+  dinner_id: string | null
+}

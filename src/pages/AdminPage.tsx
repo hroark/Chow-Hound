@@ -1,25 +1,21 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import { MealSearch } from '../components/MealSearch.tsx'
+import { fetchAllRows } from '../lib/pages.ts'
 import { getSupabase, invokeFunction } from '../lib/supabase.ts'
-import { chicagoLocalToUtcIso } from '../shared/chicago.ts'
-import type { Meal, Profile, Tag, VoteSession } from '../lib/types.ts'
+import type { Meal, Profile, Tag } from '../lib/types.ts'
 import { useAuth } from '../auth/AuthProvider.tsx'
 
 type PreviewRow = { recipeId: string | null; name: string | null; group: string; reason?: string }
 
 export function AdminPage() {
   const { profile } = useAuth()
-  const [meals, setMeals] = useState<Meal[]>([])
   const [tags, setTags] = useState<Tag[]>([])
   const [people, setPeople] = useState<Profile[]>([])
-  const [session, setSession] = useState<VoteSession | null>(null)
   const [name, setName] = useState('')
-  const [editId, setEditId] = useState('')
+  const [editMeal, setEditMeal] = useState<Meal | null>(null)
   const [tagName, setTagName] = useState('')
-  const [picked, setPicked] = useState<string[]>([])
-  const [opens, setOpens] = useState('')
-  const [closes, setCloses] = useState('')
-  const [survivor, setSurvivor] = useState('')
-  const [duplicate, setDuplicate] = useState('')
+  const [survivor, setSurvivor] = useState<Meal | null>(null)
+  const [duplicate, setDuplicate] = useState<Meal | null>(null)
   const [previewId, setPreviewId] = useState('')
   const [preview, setPreview] = useState<PreviewRow[]>([])
   const [ignoredImages, setIgnoredImages] = useState(0)
@@ -29,19 +25,15 @@ export function AdminPage() {
 
   async function load() {
     const supabase = getSupabase()
-    const [mealRes, tagRes, peopleRes, sessionRes] = await Promise.all([
-      supabase.from('meals').select('*').order('name'),
-      supabase.from('tags').select('*').order('name'),
-      supabase.from('profiles').select('id, email, display_name, is_admin, is_active').order('display_name'),
-      supabase.from('vote_sessions').select('*').in('status', ['draft', 'open']).maybeSingle(),
+    const [nextTags, nextPeople] = await Promise.all([
+      fetchAllRows<Tag>((from, to) => supabase.from('tags').select('*').order('name').range(from, to)),
+      fetchAllRows<Profile>((from, to) => supabase.from('profiles').select('id, email, display_name, is_admin, is_active').order('display_name').range(from, to)),
     ])
-    setMeals((mealRes.data ?? []) as Meal[])
-    setTags((tagRes.data ?? []) as Tag[])
-    setPeople((peopleRes.data ?? []) as Profile[])
-    setSession((sessionRes.data as VoteSession | null) ?? null)
+    setTags(nextTags)
+    setPeople(nextPeople)
   }
 
-  useEffect(() => { void load() }, [])
+  useEffect(() => { void load().catch((err: unknown) => setError(err instanceof Error ? err.message : 'Could not load admin.')) }, [])
 
   if (!profile?.is_admin) return <p>Admin login required.</p>
 
@@ -51,44 +43,26 @@ export function AdminPage() {
     if (insertError) setError(insertError.message)
     else {
       setName('')
-      await load()
+      setMessage('Meal added.')
     }
   }
 
   async function saveMeal() {
-    const meal = meals.find((item) => item.id === editId)
-    if (!meal) return
+    if (!editMeal) return
     await getSupabase().from('meals').update({
-      name: meal.name.trim(),
-      is_favorite: meal.is_favorite,
-      is_archived: meal.is_archived,
-    }).eq('id', meal.id)
+      name: editMeal.name.trim(),
+      is_favorite: editMeal.is_favorite,
+      is_archived: editMeal.is_archived,
+    }).eq('id', editMeal.id)
     if (tagName.trim()) {
       const supabase = getSupabase()
       const existing = tags.find((tag) => tag.name.toLowerCase() === tagName.trim().toLowerCase())
       const tagId = existing?.id ?? (await supabase.from('tags').insert({ name: tagName.trim() }).select('id').single()).data?.id
-      if (tagId) await supabase.from('meal_tags').upsert({ meal_id: meal.id, tag_id: tagId, origin: 'app' })
+      if (tagId) await supabase.from('meal_tags').upsert({ meal_id: editMeal.id, tag_id: tagId, origin: 'app' })
       setTagName('')
     }
+    setMessage('Meal saved.')
     await load()
-  }
-
-  async function openVote(event: FormEvent) {
-    event.preventDefault()
-    setError('')
-    try {
-      await invokeFunction('vote-admin', {
-        action: 'open',
-        meal_ids: picked,
-        opens_at: chicagoLocalToUtcIso(opens),
-        closes_at: chicagoLocalToUtcIso(closes),
-        winner_count: 3,
-      })
-      setMessage('Vote saved.')
-      await load()
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not open vote.')
-    }
   }
 
   async function uploadZip(file: File) {
@@ -115,6 +89,7 @@ export function AdminPage() {
   return (
     <section className="stack">
       <h1>Admin</h1>
+      <p className="muted">Start a dinner round from Home. Import, accounts, and the recipe library stay here.</p>
       {message ? <p>{message}</p> : null}
       {error ? <p className="error">{error}</p> : null}
 
@@ -128,31 +103,29 @@ export function AdminPage() {
 
       <div className="card stack">
         <h2>Edit meals</h2>
-        <select value={editId} onChange={(e) => setEditId(e.target.value)}>
-          <option value="">Choose a meal</option>
-          {meals.map((meal) => <option key={meal.id} value={meal.id}>{meal.name}{meal.is_archived ? ' (archived)' : ''}</option>)}
-        </select>
-        {editId ? (
+        <MealSearch includeArchived onPick={setEditMeal} />
+        {editMeal ? (
           <>
+            <p>Editing {editMeal.name}</p>
             <label>Name
               <input
-                value={meals.find((meal) => meal.id === editId)?.name ?? ''}
-                onChange={(e) => setMeals((current) => current.map((meal) => meal.id === editId ? { ...meal, name: e.target.value } : meal))}
+                value={editMeal.name}
+                onChange={(e) => setEditMeal({ ...editMeal, name: e.target.value })}
               />
             </label>
-            <label className="row">
+            <label className="row tap">
               <input
                 type="checkbox"
-                checked={meals.find((meal) => meal.id === editId)?.is_favorite ?? false}
-                onChange={(e) => setMeals((current) => current.map((meal) => meal.id === editId ? { ...meal, is_favorite: e.target.checked } : meal))}
+                checked={editMeal.is_favorite}
+                onChange={(e) => setEditMeal({ ...editMeal, is_favorite: e.target.checked })}
               />
               Household favorite
             </label>
-            <label className="row">
+            <label className="row tap">
               <input
                 type="checkbox"
-                checked={meals.find((meal) => meal.id === editId)?.is_archived ?? false}
-                onChange={(e) => setMeals((current) => current.map((meal) => meal.id === editId ? { ...meal, is_archived: e.target.checked } : meal))}
+                checked={editMeal.is_archived}
+                onChange={(e) => setEditMeal({ ...editMeal, is_archived: e.target.checked })}
               />
               Archived
             </label>
@@ -166,46 +139,25 @@ export function AdminPage() {
 
       <div className="card stack">
         <h2>Merge duplicates</h2>
-        <select value={survivor} onChange={(e) => setSurvivor(e.target.value)}>
-          <option value="">Survivor</option>
-          {meals.map((meal) => <option key={meal.id} value={meal.id}>{meal.name}</option>)}
-        </select>
-        <select value={duplicate} onChange={(e) => setDuplicate(e.target.value)}>
-          <option value="">Duplicate</option>
-          {meals.map((meal) => <option key={meal.id} value={meal.id}>{meal.name}</option>)}
-        </select>
-        <button type="button" onClick={() => void invokeFunction('merge-meals', { survivor_id: survivor, duplicate_ids: [duplicate] }).then(() => load()).catch((err: unknown) => setError(err instanceof Error ? err.message : 'Merge failed.'))}>
+        <p>Survivor: {survivor?.name ?? 'Choose a meal'}</p>
+        <MealSearch includeArchived onPick={setSurvivor} />
+        <p>Duplicate: {duplicate?.name ?? 'Choose a meal'}</p>
+        <MealSearch includeArchived onPick={setDuplicate} />
+        <button
+          type="button"
+          onClick={() => {
+            if (!survivor || !duplicate) {
+              setError('Choose a survivor and a duplicate.')
+              return
+            }
+            void invokeFunction('merge-meals', { survivor_id: survivor.id, duplicate_ids: [duplicate.id] })
+              .then(() => { setMessage('Meals merged.'); setSurvivor(null); setDuplicate(null) })
+              .catch((err: unknown) => setError(err instanceof Error ? err.message : 'Merge failed.'))
+          }}
+        >
           Merge
         </button>
       </div>
-
-      <form className="card stack" onSubmit={(event) => void openVote(event)}>
-        <h2>Open a vote</h2>
-        <p className="muted">Pick 6 to 10 active meals. Times are America/Chicago. {session ? `Current session: ${session.status}` : 'No draft or open vote.'}</p>
-        {meals.filter((meal) => !meal.is_archived).map((meal) => (
-          <label className="row" key={meal.id}>
-            <input
-              type="checkbox"
-              checked={picked.includes(meal.id)}
-              onChange={(e) => setPicked((current) => e.target.checked ? [...current, meal.id] : current.filter((id) => id !== meal.id))}
-            />
-            {meal.name}
-          </label>
-        ))}
-        <label>Opens
-          <input type="datetime-local" value={opens} onChange={(e) => setOpens(e.target.value)} required />
-        </label>
-        <label>Closes
-          <input type="datetime-local" value={closes} onChange={(e) => setCloses(e.target.value)} required />
-        </label>
-        <button type="submit">Save vote times</button>
-        {session?.status === 'open' ? (
-          <div className="row">
-            <button type="button" onClick={() => void invokeFunction('vote-admin', { action: 'close', session_id: session.id }).then(() => load())}>Close now</button>
-            <button type="button" className="secondary" onClick={() => void invokeFunction('vote-admin', { action: 'cancel', session_id: session.id }).then(() => load())}>Cancel</button>
-          </div>
-        ) : null}
-      </form>
 
       <div className="card stack">
         <h2>Recipe Keeper import</h2>

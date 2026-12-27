@@ -54,6 +54,23 @@ Deno.serve(async (req) => {
         }
       }
       await admin.from('meal_messages').update({ meal_id: survivorId }).eq('meal_id', duplicate.id)
+      const { data: duplicateDishes } = await admin
+        .from('round_dinner_dishes')
+        .select('dinner_id')
+        .eq('meal_id', duplicate.id)
+      for (const dish of duplicateDishes ?? []) {
+        const { data: survivorDish } = await admin
+          .from('round_dinner_dishes')
+          .select('dinner_id')
+          .eq('dinner_id', dish.dinner_id)
+          .eq('meal_id', survivorId)
+          .maybeSingle()
+        if (survivorDish) {
+          await admin.from('round_dinner_dishes').delete().eq('dinner_id', dish.dinner_id).eq('meal_id', duplicate.id)
+        } else {
+          await admin.from('round_dinner_dishes').update({ meal_id: survivorId }).eq('dinner_id', dish.dinner_id).eq('meal_id', duplicate.id)
+        }
+      }
       const { data: tags } = await admin.from('meal_tags').select('*').eq('meal_id', duplicate.id)
       for (const tag of tags ?? []) {
         await admin.from('meal_tags').upsert({

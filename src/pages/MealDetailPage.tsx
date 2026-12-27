@@ -1,19 +1,25 @@
 import { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
+import { cookedCounts, cookedLabel } from '../lib/pages.ts'
 import { getSupabase } from '../lib/supabase.ts'
 import type { Meal } from '../lib/types.ts'
 
 export function MealDetailPage() {
   const { id } = useParams()
   const [meal, setMeal] = useState<Meal | null>(null)
+  const [cooked, setCooked] = useState(0)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
 
   useEffect(() => {
     if (!id) return
-    void getSupabase().from('meals').select('*').eq('id', id).maybeSingle().then(({ data, error: loadError }) => {
+    void getSupabase().from('meals').select('*').eq('id', id).maybeSingle().then(async ({ data, error: loadError }) => {
       if (loadError) setError(loadError.message)
       setMeal((data as Meal) ?? null)
+      if (data) {
+        const counts = await cookedCounts([id])
+        setCooked(counts[id] ?? 0)
+      }
     })
   }, [id])
 
@@ -35,7 +41,11 @@ export function MealDetailPage() {
       recorded_by: userData.user.id,
     })
     if (insertError) setError(insertError.message)
-    else setMessage('Marked Made it for today.')
+    else {
+      setMessage('Marked Made it for today.')
+      const counts = await cookedCounts([meal.id])
+      setCooked(counts[meal.id] ?? 0)
+    }
   }
 
   if (!meal) return <p>{error || 'Loading meal…'}</p>
@@ -43,6 +53,7 @@ export function MealDetailPage() {
   return (
     <section className="stack">
       <h1>{meal.name}</h1>
+      <p className="muted">{cookedLabel(cooked)}</p>
       {meal.is_favorite ? <p>Household favorite</p> : null}
       {meal.rating !== null ? <p className="muted">Rating {meal.rating}</p> : null}
       {meal.source_url ? <p><a href={meal.source_url} target="_blank" rel="noreferrer">{meal.source_text ?? meal.source_url}</a></p> : meal.source_text ? <p>{meal.source_text}</p> : null}

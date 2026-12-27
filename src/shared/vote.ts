@@ -1,124 +1,114 @@
-export type Score = 0 | 1 | 2
+export type Thumb = -1 | 1
 
-export type Ballot = {
+export type DinnerVote = {
+  dinnerId: string
   userId: string
-  scores: Record<string, Score | undefined>
+  score: Thumb
 }
 
-export type ScoreResult = {
-  totals: Record<string, number>
-  winners: string[]
-  usedRandomTieBreak: boolean
-  completeUserIds: string[]
+export type DinnerScore = {
+  dinnerId: string
+  score: number
+  up: number
+  down: number
+  none: number
 }
 
-export function isScore(value: unknown): value is Score {
-  return value === 0 || value === 1 || value === 2
+export type RankedDinner = DinnerScore & {
+  displayName: string
 }
 
-export function isCompleteBallot(
-  candidateIds: string[],
-  scores: Record<string, Score | undefined>,
-): boolean {
-  if (candidateIds.length === 0) return false
-  return candidateIds.every((id) => isScore(scores[id]))
+export function isThumb(value: unknown): value is Thumb {
+  return value === -1 || value === 1
 }
 
-export function completeBallots(candidateIds: string[], ballots: Ballot[]): Ballot[] {
-  return ballots.filter((ballot) => isCompleteBallot(candidateIds, ballot.scores))
+export function dinnerDishKey(mealIds: string[]): string {
+  return [...new Set(mealIds)].sort().join(',')
 }
 
-export function shouldCloseSession(opts: {
-  now: Date
-  closesAt: Date
-  activeUserIds: string[]
-  completeUserIds: string[]
-}): boolean {
-  if (opts.now.getTime() >= opts.closesAt.getTime()) return true
-  if (opts.activeUserIds.length === 0) return false
-  const finished = new Set(opts.completeUserIds)
-  return opts.activeUserIds.every((id) => finished.has(id))
+export function dinnerDisplayName(dishNames: string[]): string {
+  return dishNames.map((name) => name.trim()).filter(Boolean).join(' + ')
 }
 
-/** Reminder is one hour before the admin-set close. If that is before open, remind at open. */
-export function reminderInstant(opensAt: Date, closesAt: Date): Date {
-  const oneHourBeforeClose = new Date(closesAt.getTime() - 60 * 60 * 1000)
-  return oneHourBeforeClose.getTime() < opensAt.getTime() ? new Date(opensAt) : oneHourBeforeClose
+/** Reminder is one hour before the voting deadline. If that is before voting opened, remind at open. */
+export function reminderInstant(votingOpenedAt: Date, voteClosesAt: Date): Date {
+  const oneHourBeforeClose = new Date(voteClosesAt.getTime() - 60 * 60 * 1000)
+  return oneHourBeforeClose.getTime() < votingOpenedAt.getTime()
+    ? new Date(votingOpenedAt)
+    : oneHourBeforeClose
 }
 
 export function shouldSendReminder(opts: {
   now: Date
-  opensAt: Date
-  closesAt: Date
+  votingOpenedAt: Date
+  voteClosesAt: Date
   alreadySent: boolean
 }): boolean {
   if (opts.alreadySent) return false
-  if (opts.now.getTime() >= opts.closesAt.getTime()) return false
-  return opts.now.getTime() >= reminderInstant(opts.opensAt, opts.closesAt).getTime()
+  if (opts.now.getTime() >= opts.voteClosesAt.getTime()) return false
+  return opts.now.getTime() >= reminderInstant(opts.votingOpenedAt, opts.voteClosesAt).getTime()
 }
 
-export function scoreVote(opts: {
-  candidateIds: string[]
-  winnerCount: number
-  ballots: Ballot[]
-  rng?: () => number
-}): ScoreResult {
-  const complete = completeBallots(opts.candidateIds, opts.ballots)
-  const totals: Record<string, number> = {}
-  for (const id of opts.candidateIds) totals[id] = 0
-  for (const ballot of complete) {
-    for (const id of opts.candidateIds) {
-      totals[id] += ballot.scores[id] ?? 0
-    }
-  }
+export function shouldCloseSuggestions(opts: { now: Date; suggestClosesAt: Date }): boolean {
+  return opts.now.getTime() >= opts.suggestClosesAt.getTime()
+}
 
-  if (complete.length === 0) {
-    return {
-      totals,
-      winners: [],
-      usedRandomTieBreak: false,
-      completeUserIds: [],
-    }
-  }
+/** Voting stays open until the deadline, even if every person has voted. */
+export function shouldCloseVoting(opts: { now: Date; voteClosesAt: Date }): boolean {
+  return opts.now.getTime() >= opts.voteClosesAt.getTime()
+}
 
-  const ranked = [...opts.candidateIds].sort((a, b) => {
-    const diff = totals[b] - totals[a]
-    return diff !== 0 ? diff : a.localeCompare(b)
+export function canAcceptVote(opts: { now: Date; voteClosesAt: Date; status: string }): boolean {
+  return opts.status === 'voting' && opts.now.getTime() < opts.voteClosesAt.getTime()
+}
+
+export function canAcceptSuggestion(opts: { now: Date; suggestClosesAt: Date; status: string }): boolean {
+  return opts.status === 'suggesting' && opts.now.getTime() < opts.suggestClosesAt.getTime()
+}
+
+export function scoreDinners(opts: {
+  dinnerIds: string[]
+  voterCount: number
+  votes: DinnerVote[]
+}): DinnerScore[] {
+  const totals = new Map<string, DinnerScore>()
+  for (const dinnerId of opts.dinnerIds) {
+    totals.set(dinnerId, { dinnerId, score: 0, up: 0, down: 0, none: 0 })
+  }
+  for (const vote of opts.votes) {
+    const row = totals.get(vote.dinnerId)
+    if (!row || !isThumb(vote.score)) continue
+    row.score += vote.score
+    if (vote.score === 1) row.up += 1
+    else row.down += 1
+  }
+  const voters = Math.max(0, opts.voterCount)
+  return opts.dinnerIds.map((dinnerId) => {
+    const row = totals.get(dinnerId)!
+    row.none = Math.max(0, voters - row.up - row.down)
+    return row
   })
-  const slots = Math.max(0, Math.min(opts.winnerCount, ranked.length))
-  if (slots === 0) {
-    return {
-      totals,
-      winners: [],
-      usedRandomTieBreak: false,
-      completeUserIds: complete.map((ballot) => ballot.userId),
-    }
-  }
-
-  const cutoff = totals[ranked[slots - 1]]
-  const definite = ranked.filter((id) => totals[id] > cutoff)
-  const tied = ranked.filter((id) => totals[id] === cutoff)
-  const remaining = slots - definite.length
-  let usedRandomTieBreak = false
-  let chosenTied = tied
-  if (tied.length > remaining) {
-    usedRandomTieBreak = true
-    chosenTied = shuffle(tied, opts.rng ?? Math.random).slice(0, remaining)
-  }
-
-  return {
-    totals,
-    winners: [...definite, ...chosenTied],
-    usedRandomTieBreak,
-    completeUserIds: complete.map((ballot) => ballot.userId),
-  }
 }
 
-function shuffle<T>(items: T[], rng: () => number): T[] {
-  const copy = [...items]
-  for (let i = copy.length - 1; i > 0; i -= 1) {
-    const j = Math.floor(rng() * (i + 1))
-    ;[copy[i], copy[j]] = [copy[j], copy[i]]
-  }
-  return copy
+export function rankDinners(
+  scores: DinnerScore[],
+  names: Record<string, string>,
+): RankedDinner[] {
+  return scores
+    .map((row) => ({ ...row, displayName: names[row.dinnerId] ?? 'Dinner' }))
+    .sort((a, b) => {
+      const diff = b.score - a.score
+      if (diff !== 0) return diff
+      return a.displayName.localeCompare(b.displayName)
+    })
+}
+
+export function votedDinnerCount(dinnerIds: string[], votedIds: Iterable<string>): number {
+  const voted = new Set(votedIds)
+  return dinnerIds.filter((id) => voted.has(id)).length
+}
+
+export function hasFinishedVoting(dinnerIds: string[], votedIds: Iterable<string>): boolean {
+  if (dinnerIds.length === 0) return false
+  return votedDinnerCount(dinnerIds, votedIds) === dinnerIds.length
 }

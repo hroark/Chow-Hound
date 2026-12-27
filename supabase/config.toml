@@ -48,3 +48,6 @@ verify_jwt = true
 
 [functions.vote-admin]
 verify_jwt = true
+
+[functions.dinner-round]
+verify_jwt = true
