@@ -6,12 +6,14 @@ import { RoundVote } from '../components/RoundVote.tsx'
 import { useAuth } from '../auth/AuthProvider.tsx'
 import { getSupabase, invokeFunction } from '../lib/supabase.ts'
 import {
-  addPickedDate,
   formatDates,
+  formatPlanDay,
   isResultsPlanningStatus,
   loadCurrentRound,
   loadPublishedMenus,
   stageLabel,
+  togglePickedDate,
+  upcomingChicagoDates,
   type RoundBundle,
 } from '../lib/round.ts'
 import { formatChicago } from '../shared/chicago.ts'
@@ -23,8 +25,8 @@ export function HomePage() {
   const [bundle, setBundle] = useState<RoundBundle | null>(null)
   const [menus, setMenus] = useState<RoundBundle[] | null>(null)
   const [voterCount, setVoterCount] = useState(0)
-  const [dateDraft, setDateDraft] = useState('')
   const [dates, setDates] = useState<string[]>([])
+  const planDays = upcomingChicagoDates()
   const [suggestCloses, setSuggestCloses] = useState('')
   const [voteCloses, setVoteCloses] = useState('')
   const [extendSuggest, setExtendSuggest] = useState('')
@@ -74,7 +76,6 @@ export function HomePage() {
       })
       if (!started) return
       setDates([])
-      setDateDraft('')
       setSuggestCloses('')
       setVoteCloses('')
     } catch (err) {
@@ -105,64 +106,87 @@ export function HomePage() {
       <h1>Dinner round</h1>
       {error ? <p className="error">{error}</p> : null}
 
-      <PublishedMenus menus={menus} onError={reportError} />
-
-      <div className="card stack">
-        <p><strong>Dates:</strong> {round ? formatDates(bundle.dates) : 'None yet'}</p>
-        <p><strong>Stage:</strong> {stageLabel(round?.status)}</p>
-        {round?.status === 'suggesting' ? <p><strong>Deadline:</strong> Suggestions close {formatChicago(round.suggest_closes_at)} Central</p> : null}
-        {round?.status === 'voting' ? <p><strong>Deadline:</strong> Voting closes {formatChicago(round.vote_closes_at)} Central</p> : null}
-        {!round && menus.length === 0 ? <p className="muted">{isCook ? 'Start a round to plan upcoming dinners.' : 'Waiting for the cook to start a round.'}</p> : null}
-      </div>
-
-      {round?.status === 'suggesting' ? (
-        <RoundSuggest
-          bundle={bundle}
-          profileId={profile?.id}
-          isCook={isCook}
-          onReload={load}
-          onError={reportError}
-        />
-      ) : null}
-      {round?.status === 'voting' ? (
-        <RoundVote
-          bundle={bundle}
-          profileId={profile?.id}
-          isCook={isCook}
-          onReload={load}
-          onError={reportError}
-        />
-      ) : null}
-      {planning ? (
-        <RoundPlan
-          bundle={bundle}
-          voterCount={voterCount}
-          isCook={isCook}
-          onReload={load}
-          onError={reportError}
-        />
-      ) : null}
-
-      {isCook && canStart ? (
+      {round ? (
+        <>
+          <div className="card stack">
+            <p><strong>Dates:</strong> {formatDates(bundle.dates)}</p>
+            <p><strong>Stage:</strong> {stageLabel(round.status)}</p>
+            {round.status === 'suggesting' ? <p><strong>Deadline:</strong> Suggestions close {formatChicago(round.suggest_closes_at)} Central</p> : null}
+            {round.status === 'voting' ? <p><strong>Deadline:</strong> Voting closes {formatChicago(round.vote_closes_at)} Central</p> : null}
+          </div>
+          {round.status === 'suggesting' ? (
+            <RoundSuggest
+              bundle={bundle}
+              profileId={profile?.id}
+              isCook={isCook}
+              onReload={load}
+              onError={reportError}
+            />
+          ) : null}
+          {round.status === 'voting' ? (
+            <RoundVote
+              bundle={bundle}
+              profileId={profile?.id}
+              isCook={isCook}
+              onReload={load}
+              onError={reportError}
+            />
+          ) : null}
+          {planning ? (
+            <RoundPlan
+              bundle={bundle}
+              voterCount={voterCount}
+              isCook={isCook}
+              onReload={load}
+              onError={reportError}
+            />
+          ) : null}
+          {isCook && (round.status === 'suggesting' || round.status === 'empty' || round.status === 'voting') ? (
+            <details className="card cook-controls">
+              <summary>Cook controls</summary>
+              <div className="stack">
+                {round.status === 'suggesting' || round.status === 'empty' ? (
+                  <>
+                    <label>New suggestion deadline
+                      <input type="datetime-local" value={extendSuggest} onChange={(e) => setExtendSuggest(e.target.value)} />
+                    </label>
+                    <button type="button" className="secondary" onClick={() => extend('suggest')}>Extend suggestion deadline</button>
+                  </>
+                ) : null}
+                {round.status === 'suggesting' ? (
+                  <button type="button" onClick={() => void run('close_suggest')}>Close suggestions now</button>
+                ) : null}
+                {round.status === 'voting' ? (
+                  <>
+                    <label>New voting deadline
+                      <input type="datetime-local" value={extendVote} onChange={(e) => setExtendVote(e.target.value)} />
+                    </label>
+                    <button type="button" className="secondary" onClick={() => extend('vote')}>Extend voting deadline</button>
+                    <button type="button" onClick={() => void run('close_vote')}>Close voting now</button>
+                  </>
+                ) : null}
+              </div>
+            </details>
+          ) : null}
+        </>
+      ) : isCook && canStart ? (
         <form className="card stack" onSubmit={(event) => void startRound(event)}>
           <h2>Start a round</h2>
-          <label>Pick a date
-            <input
-              type="date"
-              value={dateDraft}
-              onChange={(e) => {
-                const picked = e.target.value
-                setDates((current) => addPickedDate(current, picked))
-                setDateDraft('')
-              }}
-            />
-          </label>
-          {dates.length === 0 ? <p className="muted">Choose each night to plan.</p> : dates.map((date) => (
-            <div className="row" key={date}>
-              <span>{date}</span>
-              <button type="button" className="secondary" onClick={() => setDates((current) => current.filter((item) => item !== date))}>Remove</button>
-            </div>
-          ))}
+          <p className="muted">Tap a night to plan it. Tap again to remove it.</p>
+          <div className="date-picks">
+            {planDays.map((date) => (
+              <button
+                type="button"
+                key={date}
+                className={dates.includes(date) ? 'picked' : 'secondary'}
+                aria-pressed={dates.includes(date)}
+                onClick={() => setDates((current) => togglePickedDate(current, date))}
+              >
+                {formatPlanDay(date)}
+              </button>
+            ))}
+          </div>
+          {dates.length === 0 ? <p className="muted">Choose each night to plan.</p> : null}
           <label>Suggestion deadline
             <input type="datetime-local" value={suggestCloses} onChange={(e) => setSuggestCloses(e.target.value)} />
           </label>
@@ -171,35 +195,15 @@ export function HomePage() {
           </label>
           <button type="submit">Start round</button>
         </form>
-      ) : null}
+      ) : (
+        <div className="card stack">
+          <p><strong>Dates:</strong> None yet</p>
+          <p><strong>Stage:</strong> {stageLabel(undefined)}</p>
+          <p className="muted">Waiting for the cook to start a round.</p>
+        </div>
+      )}
 
-      {isCook && round && (round.status === 'suggesting' || round.status === 'empty' || round.status === 'voting') ? (
-        <details className="card cook-controls">
-          <summary>Cook controls</summary>
-          <div className="stack">
-            {round.status === 'suggesting' || round.status === 'empty' ? (
-              <>
-                <label>New suggestion deadline
-                  <input type="datetime-local" value={extendSuggest} onChange={(e) => setExtendSuggest(e.target.value)} />
-                </label>
-                <button type="button" className="secondary" onClick={() => extend('suggest')}>Extend suggestion deadline</button>
-              </>
-            ) : null}
-            {round.status === 'suggesting' ? (
-              <button type="button" onClick={() => void run('close_suggest')}>Close suggestions now</button>
-            ) : null}
-            {round.status === 'voting' ? (
-              <>
-                <label>New voting deadline
-                  <input type="datetime-local" value={extendVote} onChange={(e) => setExtendVote(e.target.value)} />
-                </label>
-                <button type="button" className="secondary" onClick={() => extend('vote')}>Extend voting deadline</button>
-                <button type="button" onClick={() => void run('close_vote')}>Close voting now</button>
-              </>
-            ) : null}
-          </div>
-        </details>
-      ) : null}
+      <PublishedMenus menus={menus} onError={reportError} />
     </section>
   )
 }

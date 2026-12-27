@@ -134,6 +134,9 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
   text-align: center; text-decoration: none;
   background: var(--accent); color: var(--accent-ink);
 }
+.date-picks { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.date-picks button { background: var(--secondary); color: var(--ink); }
+.date-picks button.picked { background: var(--leaf); color: white; }
 .cook-controls { margin-top: 0.4rem; }
 .cook-controls summary {
   cursor: pointer;
