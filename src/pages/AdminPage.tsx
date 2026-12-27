@@ -1,7 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { getSupabase, invokeFunction } from '../lib/supabase.ts'
-import { chicagoLocalToUtcIso } from '../shared/chicago.ts'
-import type { Meal, Profile, Tag, VoteSession } from '../lib/types.ts'
+import type { Meal, Profile, Tag } from '../lib/types.ts'
 import { useAuth } from '../auth/AuthProvider.tsx'
 
 type PreviewRow = { recipeId: string | null; name: string | null; group: string; reason?: string }
@@ -11,13 +10,9 @@ export function AdminPage() {
   const [meals, setMeals] = useState<Meal[]>([])
   const [tags, setTags] = useState<Tag[]>([])
   const [people, setPeople] = useState<Profile[]>([])
-  const [session, setSession] = useState<VoteSession | null>(null)
   const [name, setName] = useState('')
   const [editId, setEditId] = useState('')
   const [tagName, setTagName] = useState('')
-  const [picked, setPicked] = useState<string[]>([])
-  const [opens, setOpens] = useState('')
-  const [closes, setCloses] = useState('')
   const [survivor, setSurvivor] = useState('')
   const [duplicate, setDuplicate] = useState('')
   const [previewId, setPreviewId] = useState('')
@@ -29,16 +24,14 @@ export function AdminPage() {
 
   async function load() {
     const supabase = getSupabase()
-    const [mealRes, tagRes, peopleRes, sessionRes] = await Promise.all([
+    const [mealRes, tagRes, peopleRes] = await Promise.all([
       supabase.from('meals').select('*').order('name'),
       supabase.from('tags').select('*').order('name'),
       supabase.from('profiles').select('id, email, display_name, is_admin, is_active').order('display_name'),
-      supabase.from('vote_sessions').select('*').in('status', ['draft', 'open']).maybeSingle(),
     ])
     setMeals((mealRes.data ?? []) as Meal[])
     setTags((tagRes.data ?? []) as Tag[])
     setPeople((peopleRes.data ?? []) as Profile[])
-    setSession((sessionRes.data as VoteSession | null) ?? null)
   }
 
   useEffect(() => { void load() }, [])
@@ -73,24 +66,6 @@ export function AdminPage() {
     await load()
   }
 
-  async function openVote(event: FormEvent) {
-    event.preventDefault()
-    setError('')
-    try {
-      await invokeFunction('vote-admin', {
-        action: 'open',
-        meal_ids: picked,
-        opens_at: chicagoLocalToUtcIso(opens),
-        closes_at: chicagoLocalToUtcIso(closes),
-        winner_count: 3,
-      })
-      setMessage('Vote saved.')
-      await load()
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not open vote.')
-    }
-  }
-
   async function uploadZip(file: File) {
     setError('')
     const supabase = getSupabase()
@@ -115,6 +90,7 @@ export function AdminPage() {
   return (
     <section className="stack">
       <h1>Admin</h1>
+      <p className="muted">Start a dinner round from Home. Import, accounts, and the recipe library stay here.</p>
       {message ? <p>{message}</p> : null}
       {error ? <p className="error">{error}</p> : null}
 
@@ -178,34 +154,6 @@ export function AdminPage() {
           Merge
         </button>
       </div>
-
-      <form className="card stack" onSubmit={(event) => void openVote(event)}>
-        <h2>Open a vote</h2>
-        <p className="muted">Pick 6 to 10 active meals. Times are America/Chicago. {session ? `Current session: ${session.status}` : 'No draft or open vote.'}</p>
-        {meals.filter((meal) => !meal.is_archived).map((meal) => (
-          <label className="row" key={meal.id}>
-            <input
-              type="checkbox"
-              checked={picked.includes(meal.id)}
-              onChange={(e) => setPicked((current) => e.target.checked ? [...current, meal.id] : current.filter((id) => id !== meal.id))}
-            />
-            {meal.name}
-          </label>
-        ))}
-        <label>Opens
-          <input type="datetime-local" value={opens} onChange={(e) => setOpens(e.target.value)} required />
-        </label>
-        <label>Closes
-          <input type="datetime-local" value={closes} onChange={(e) => setCloses(e.target.value)} required />
-        </label>
-        <button type="submit">Save vote times</button>
-        {session?.status === 'open' ? (
-          <div className="row">
-            <button type="button" onClick={() => void invokeFunction('vote-admin', { action: 'close', session_id: session.id }).then(() => load())}>Close now</button>
-            <button type="button" className="secondary" onClick={() => void invokeFunction('vote-admin', { action: 'cancel', session_id: session.id }).then(() => load())}>Cancel</button>
-          </div>
-        ) : null}
-      </form>
 
       <div className="card stack">
         <h2>Recipe Keeper import</h2>

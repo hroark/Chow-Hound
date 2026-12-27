@@ -7,12 +7,16 @@ import { applyTheme } from './lib/theme.ts'
 import { AccountPage } from './pages/AccountPage.tsx'
 import { AdminPage } from './pages/AdminPage.tsx'
 import { HistoryPage } from './pages/HistoryPage.tsx'
+import { HomePage } from './pages/HomePage.tsx'
 import { MealDetailPage } from './pages/MealDetailPage.tsx'
 import { MealsPage } from './pages/MealsPage.tsx'
+import { MenuPage } from './pages/MenuPage.tsx'
 import { MessagesPage } from './pages/MessagesPage.tsx'
+import { PlanPage } from './pages/PlanPage.tsx'
+import { ResultsPage } from './pages/ResultsPage.tsx'
 import { SetupPage } from './pages/SetupPage.tsx'
 import { SignInPage } from './pages/SignInPage.tsx'
-import { SuggestionsPage } from './pages/SuggestionsPage.tsx'
+import { SuggestPage } from './pages/SuggestPage.tsx'
 import { VotePage } from './pages/VotePage.tsx'
 
 export default function App() {
@@ -78,7 +82,7 @@ function Gate() {
 
   return (
     <div className={isAdmin ? 'app-shell theme-admin' : 'app-shell'}>
-      {offline ? <div className="banner offline">You are offline. Meal, vote, history, and messages need a network connection.</div> : null}
+      {offline ? <div className="banner offline">You are offline. The round, recipes, history, and messages need a network connection.</div> : null}
       <header className="topbar">
         <div className="brand-lockup">
           <BrandLogo size="header" />
@@ -90,22 +94,26 @@ function Gate() {
         </div>
       </header>
       <nav className="nav">
-        <NavLink to="/" end>Meals</NavLink>
-        <NavLink to="/vote">Vote</NavLink>
+        <NavLink to="/" end>Home</NavLink>
+        <NavLink to="/recipes">Recipes</NavLink>
         <NavLink to="/history">History</NavLink>
         <NavLink to="/messages">Talk</NavLink>
-        <NavLink to="/suggestions">Suggest</NavLink>
         <NavLink to="/account">Account</NavLink>
         {isAdmin ? <NavLink to="/admin">Admin</NavLink> : null}
       </nav>
       <main>
         <Routes>
-          <Route path="/" element={<MealsPage />} />
+          <Route path="/" element={<HomePage />} />
+          <Route path="/recipes" element={<MealsPage />} />
           <Route path="/meals/:id" element={<MealDetailPage />} />
+          <Route path="/suggest" element={<SuggestPage />} />
           <Route path="/vote" element={<VotePage />} />
+          <Route path="/results" element={<ResultsPage />} />
+          <Route path="/plan" element={<PlanPage />} />
+          <Route path="/menu" element={<MenuPage />} />
           <Route path="/history" element={<HistoryPage />} />
           <Route path="/messages" element={<MessagesPage />} />
-          <Route path="/suggestions" element={<SuggestionsPage />} />
+          <Route path="/suggestions" element={<SuggestPage />} />
           <Route path="/account" element={<AccountPage />} />
           <Route path="/admin" element={<AdminPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />

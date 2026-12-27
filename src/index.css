@@ -112,6 +112,10 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
 .offline { background: #ead7a4; color: #4d3b10; }
 :root[data-theme="admin"] .offline { background: #ead7a4; color: #4d3b10; }
 .error { color: var(--danger); }
+.button.main-action, .main-action {
+  display: inline-block; text-align: center; text-decoration: none;
+  background: var(--accent); color: var(--accent-ink);
+}
 .score { display: flex; gap: 0.35rem; }
 .score button { background: var(--secondary); color: var(--ink); }
 .score button.picked { background: var(--leaf); color: white; }

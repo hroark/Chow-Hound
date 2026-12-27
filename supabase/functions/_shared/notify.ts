@@ -1,19 +1,37 @@
 import type { SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2.112.4'
 import { sendWebPush } from './webpush.ts'
 
+export type NotifyKind =
+  | 'vote_open'
+  | 'vote_reminder'
+  | 'vote_results'
+  | 'test'
+  | 'round_started'
+  | 'menu_published'
+
 export async function notifyUsers(
   admin: SupabaseClient,
   opts: {
     userIds: string[]
-    sessionId: string | null
-    kind: 'vote_open' | 'vote_reminder' | 'vote_results' | 'test'
+    sessionId?: string | null
+    roundId?: string | null
+    kind: NotifyKind
     title: string
     body: string
     url: string
   },
 ) {
   for (const userId of opts.userIds) {
-    if (opts.sessionId) {
+    if (opts.roundId) {
+      const { data: existing } = await admin
+        .from('notification_log')
+        .select('id')
+        .eq('round_id', opts.roundId)
+        .eq('user_id', userId)
+        .eq('kind', opts.kind)
+        .maybeSingle()
+      if (existing) continue
+    } else if (opts.sessionId) {
       const { data: existing } = await admin
         .from('notification_log')
         .select('id')
@@ -45,7 +63,8 @@ export async function notifyUsers(
     }
 
     await admin.from('notification_log').insert({
-      session_id: opts.sessionId,
+      session_id: opts.sessionId ?? null,
+      round_id: opts.roundId ?? null,
       user_id: userId,
       kind: opts.kind,
     })

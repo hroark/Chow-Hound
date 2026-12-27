@@ -1,74 +1,49 @@
 import { describe, expect, it } from 'vitest'
-import { isCompleteBallot, scoreVote, type Ballot } from '../src/shared/vote.ts'
+import { dinnerDishKey, rankDinners, scoreDinners, type DinnerVote } from '../src/shared/vote.ts'
 
-const candidates = ['a', 'b', 'c', 'd']
+const dinners = ['a', 'b', 'c']
 
-function ballot(userId: string, scores: Record<string, 0 | 1 | 2>): Ballot {
-  return { userId, scores }
+function vote(dinnerId: string, userId: string, score: -1 | 1): DinnerVote {
+  return { dinnerId, userId, score }
 }
 
-describe('vote scoring', () => {
-  it('counts Yes as 2, Maybe as 1, and No as 0, and picks the top winner_count meals', () => {
-    const result = scoreVote({
-      candidateIds: candidates,
-      winnerCount: 3,
-      ballots: [
-        ballot('u1', { a: 2, b: 2, c: 1, d: 0 }),
-        ballot('u2', { a: 2, b: 1, c: 1, d: 0 }),
-        ballot('u3', { a: 1, b: 2, c: 0, d: 0 }),
+describe('dinner round scoring', () => {
+  it('counts thumbs up as +1, thumbs down as -1, and a missing vote as 0', () => {
+    const scores = scoreDinners({
+      dinnerIds: dinners,
+      voterCount: 3,
+      votes: [
+        vote('a', 'u1', 1),
+        vote('a', 'u2', 1),
+        vote('b', 'u1', 1),
+        vote('b', 'u2', -1),
+        vote('c', 'u1', -1),
       ],
     })
 
-    expect(result.totals).toEqual({ a: 5, b: 5, c: 2, d: 0 })
-    expect(result.winners).toHaveLength(3)
-    expect(result.winners).toEqual(expect.arrayContaining(['a', 'b', 'c']))
-    expect(result.usedRandomTieBreak).toBe(false)
+    expect(scores).toEqual([
+      { dinnerId: 'a', score: 2, up: 2, down: 0, none: 1 },
+      { dinnerId: 'b', score: 0, up: 1, down: 1, none: 1 },
+      { dinnerId: 'c', score: -1, up: 0, down: 1, none: 2 },
+    ])
   })
 
-  it('ignores incomplete ballots and does not hard-code a household of three', () => {
-    const result = scoreVote({
-      candidateIds: candidates,
-      winnerCount: 3,
-      ballots: [
-        ballot('u1', { a: 2, b: 0, c: 0, d: 0 }),
-        ballot('u2', { a: 2, b: 2, c: 2 }),
-        ballot('u3', { a: 0, b: 2, c: 0, d: 0 }),
-        ballot('u4', { a: 0, b: 0, c: 2, d: 0 }),
-      ],
-    })
+  it('ranks dinners by score and keeps up, down, and no-vote counts', () => {
+    const ranked = rankDinners(
+      scoreDinners({
+        dinnerIds: dinners,
+        voterCount: 2,
+        votes: [vote('a', 'u1', -1), vote('b', 'u1', 1), vote('b', 'u2', 1), vote('c', 'u2', 1)],
+      }),
+      { a: 'Soup', b: 'Tacos', c: 'Pizza' },
+    )
 
-    expect(isCompleteBallot(candidates, { a: 2, b: 2, c: 2 })).toBe(false)
-    expect(result.completeUserIds).toEqual(['u1', 'u3', 'u4'])
-    expect(result.totals).toEqual({ a: 2, b: 2, c: 2, d: 0 })
+    expect(ranked.map((row) => row.displayName)).toEqual(['Tacos', 'Pizza', 'Soup'])
+    expect(ranked[0]).toMatchObject({ score: 2, up: 2, down: 0, none: 0 })
   })
 
-  it('chooses among meals tied at the cutoff at random', () => {
-    const sequence = [0.9, 0.1, 0.8]
-    let i = 0
-    const result = scoreVote({
-      candidateIds: candidates,
-      winnerCount: 3,
-      rng: () => sequence[i++ % sequence.length],
-      ballots: [
-        ballot('u1', { a: 2, b: 2, c: 1, d: 1 }),
-        ballot('u2', { a: 2, b: 2, c: 1, d: 1 }),
-      ],
-    })
-
-    expect(result.totals).toEqual({ a: 4, b: 4, c: 2, d: 2 })
-    expect(result.usedRandomTieBreak).toBe(true)
-    expect(result.winners).toHaveLength(3)
-    expect(result.winners.slice(0, 2).sort()).toEqual(['a', 'b'])
-    expect(['c', 'd']).toContain(result.winners[2])
-  })
-
-  it('closes with no winners when nobody submitted a complete ballot', () => {
-    const result = scoreVote({
-      candidateIds: candidates,
-      winnerCount: 3,
-      ballots: [ballot('u1', { a: 2, b: 1 })],
-    })
-    expect(result.winners).toEqual([])
-    expect(result.completeUserIds).toEqual([])
+  it('treats the same set of dishes as the same dinner', () => {
+    expect(dinnerDishKey(['b', 'a'])).toBe(dinnerDishKey(['a', 'b', 'a']))
+    expect(dinnerDishKey(['a'])).not.toBe(dinnerDishKey(['a', 'b']))
   })
 })

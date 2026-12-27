@@ -6,16 +6,16 @@ Phase 1 is a React PWA. Cloudflare will host the built frontend later. Supabase 
 
 The main logo is `src/shared/Saucy Chow Hound Chef Logo.png`. The app badge is `src/shared/Saucy Chow Hound Chef Badge.png`, used for the favicon and PWA icons. Member screens keep the cream and terracotta theme. The admin login uses a pink and purple theme.
 
-## What Phase 1 includes
+## What the app includes
 
 - First-run setup for three accounts, then email and password sign-in
-- Meal list with search, tags, and household favorites
-- Member suggestions; admin accept or dismiss
-- Admin-set vote open and close times, Yes / Maybe / No scoring, results after close
+- A dinner round: the cook starts dates and deadlines, anyone suggests dinners into the Pot, the household votes thumbs up or down, everyone sees ranked scores, the cook plans each night, and the cook publishes the menu
+- Recipe library with search, tags, and household favorites
 - Made it, with a history screen limited to the last 30 America/Chicago days
 - Meal-only household messages
 - Manual Recipe Keeper zip import on the public site
-- Standard Web Push for vote open, reminder, results, and an admin test
+- Standard Web Push for round started, voting open, reminder, results, menu published, and an admin test
+- The app still works with notifications off
 
 ## Required secrets
 
@@ -62,7 +62,7 @@ Without those frontend values, `npm run dev` still starts and explains which nam
 Do these in the dashboard. Keep keys on your machine. Do not paste them into chat.
 
 1. Open the existing project named `chow-hound`. Do not use Firebase.
-2. In the SQL editor, run `supabase/migrations/20261226180000_phase1.sql`, then `supabase/migrations/20261226210000_connect.sql`.
+2. In the SQL editor, run `supabase/migrations/20261226180000_phase1.sql`, then `supabase/migrations/20261226210000_connect.sql`, then `supabase/migrations/20261227120000_dinner_round.sql`.
 3. Confirm Storage has a private `import-zips` bucket that allows files of at least 64 MB so the 51 MB sample zip fits.
 4. Authentication → Providers: keep Email enabled. Turn off public sign-ups. First-run setup and the admin login create accounts through Edge Functions.
 5. Authentication → Sessions: leave JWT expiry at the default of about 1 hour. The app refreshes the session on use. If the plan offers an inactivity timeout, 90 days matches the household sliding sign-in.
@@ -83,7 +83,7 @@ supabase link --project-ref YOUR_PROJECT_REF
 supabase functions deploy
 ```
 
-`YOUR_PROJECT_REF` is the subdomain in the project URL, not a key. Deploy all nine functions: `admin-accounts`, `bootstrap`, `import-confirm`, `import-preview`, `merge-meals`, `push-test`, `setup-status`, `vote-admin`, and `vote-tick`.
+`YOUR_PROJECT_REF` is the subdomain in the project URL, not a key. Deploy all ten functions: `admin-accounts`, `bootstrap`, `dinner-round`, `import-confirm`, `import-preview`, `merge-meals`, `push-test`, `setup-status`, `vote-admin`, and `vote-tick`.
 
 `vote-tick`, `setup-status`, and `bootstrap` set `verify_jwt = false` in `supabase/config.toml`. The other functions require a signed-in user JWT. `vote-tick` still rejects callers that do not send the secret key, the legacy service role key, or `CRON_SECRET`.
 
@@ -99,4 +99,4 @@ Admin uploads a Recipe Keeper zip. The importer reads `recipes.html`, including 
 npm test
 ```
 
-Phase 1 tests cover vote scoring, close rules, reminder timing from the admin-set close, import matching on `recipeId`, ignoring images, rejecting non-admin import, zip-slip rejection, the 30-day history screen, frontend public-key names, and the function copies of shared modules.
+Tests cover thumbs scoring, suggestion and voting deadlines, reminder timing, import matching on `recipeId`, ignoring images, rejecting non-admin import, zip-slip rejection, the 30-day history screen, frontend public-key names, and the function copies of shared modules.

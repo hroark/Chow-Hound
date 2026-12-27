@@ -40,7 +40,7 @@ export function MealsPage() {
 
   return (
     <section>
-      <h1>Meals</h1>
+      <h1>Recipes</h1>
       <div className="card stack">
         <label>Search
           <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Meal name" />

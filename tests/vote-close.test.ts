@@ -1,52 +1,43 @@
 import { describe, expect, it } from 'vitest'
-import { shouldCloseSession } from '../src/shared/vote.ts'
+import { canAcceptSuggestion, canAcceptVote, shouldCloseSuggestions, shouldCloseVoting } from '../src/shared/vote.ts'
 
-const opens = new Date('2026-12-27T22:00:00.000Z')
-const closes = new Date('2026-12-28T02:00:00.000Z')
+const suggestCloses = new Date('2026-12-28T02:00:00.000Z')
+const voteCloses = new Date('2026-12-29T02:00:00.000Z')
 
-describe('close rules', () => {
-  it('closes when every active user has a complete ballot, without waiting for the deadline', () => {
-    expect(
-      shouldCloseSession({
-        now: new Date('2026-12-27T23:00:00.000Z'),
-        closesAt: closes,
-        activeUserIds: ['a', 'b', 'c', 'd'],
-        completeUserIds: ['a', 'b', 'c', 'd'],
-      }),
-    ).toBe(true)
+describe('round close rules', () => {
+  it('closes suggestions at the suggestion deadline', () => {
+    expect(shouldCloseSuggestions({ now: suggestCloses, suggestClosesAt: suggestCloses })).toBe(true)
+    expect(shouldCloseSuggestions({
+      now: new Date('2026-12-28T01:00:00.000Z'),
+      suggestClosesAt: suggestCloses,
+    })).toBe(false)
   })
 
-  it('stays open while someone is unfinished and the admin-set close time has not arrived', () => {
-    expect(
-      shouldCloseSession({
-        now: new Date('2026-12-27T23:00:00.000Z'),
-        closesAt: closes,
-        activeUserIds: ['a', 'b', 'c'],
-        completeUserIds: ['a', 'b'],
-      }),
-    ).toBe(false)
-    expect(opens.getTime()).toBeLessThan(closes.getTime())
+  it('keeps voting open until the voting deadline, even if every person has voted', () => {
+    expect(shouldCloseVoting({
+      now: new Date('2026-12-28T20:00:00.000Z'),
+      voteClosesAt: voteCloses,
+    })).toBe(false)
   })
 
-  it('closes at the deadline even if some people never voted, and scores submitted ballots later', () => {
-    expect(
-      shouldCloseSession({
-        now: closes,
-        closesAt: closes,
-        activeUserIds: ['a', 'b', 'c'],
-        completeUserIds: ['a'],
-      }),
-    ).toBe(true)
+  it('closes voting at the deadline even if some people never voted', () => {
+    expect(shouldCloseVoting({ now: voteCloses, voteClosesAt: voteCloses })).toBe(true)
   })
 
-  it('does not treat inactive users as voters', () => {
-    expect(
-      shouldCloseSession({
-        now: new Date('2026-12-27T23:30:00.000Z'),
-        closesAt: closes,
-        activeUserIds: ['a', 'b'],
-        completeUserIds: ['a', 'b'],
-      }),
-    ).toBe(true)
+  it('rejects a late vote after the voting deadline', () => {
+    expect(canAcceptVote({ now: voteCloses, voteClosesAt: voteCloses, status: 'voting' })).toBe(false)
+    expect(canAcceptVote({
+      now: new Date('2026-12-28T20:00:00.000Z'),
+      voteClosesAt: voteCloses,
+      status: 'voting',
+    })).toBe(true)
+  })
+
+  it('rejects a new dinner once suggestions have closed', () => {
+    expect(canAcceptSuggestion({
+      now: new Date('2026-12-28T01:00:00.000Z'),
+      suggestClosesAt: suggestCloses,
+      status: 'voting',
+    })).toBe(false)
   })
 })
