@@ -123,7 +123,7 @@ export function formatDates(dates: string[]): string {
   return `${dates[0]} to ${dates[dates.length - 1]}`
 }
 
-export const HOME_REDIRECT_PATHS = ['/suggest', '/vote', '/results', '/plan', '/menu', '/suggestions'] as const
+export const HOME_REDIRECT_PATHS = ['/suggest', '/vote', '/results', '/plan', '/menu', '/suggestions', '/recipes'] as const
 
 export function upcomingChicagoDates(count = 14, todayChicago: string = chicagoYmd()): string[] {
   return Array.from({ length: count }, (_, index) => addDaysYmd(todayChicago, index))

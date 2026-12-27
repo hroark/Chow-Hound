@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { HomeRecipes } from '../components/HomeRecipes.tsx'
+import { MealDetailDialog } from '../components/MealDetailDialog.tsx'
 import { PublishedMenus } from '../components/PublishedMenus.tsx'
 import { RoundPlan } from '../components/RoundPlan.tsx'
 import { RoundSuggest } from '../components/RoundSuggest.tsx'
@@ -20,6 +22,7 @@ import {
 } from '../lib/round.ts'
 import { formatChicago } from '../shared/chicago.ts'
 import { parseChicagoDeadline } from '../shared/deadline.ts'
+import type { Meal } from '../lib/types.ts'
 
 export function HomePage() {
   const { profile } = useAuth()
@@ -34,10 +37,16 @@ export function HomePage() {
   const [extendSuggest, setExtendSuggest] = useState('')
   const [extendVote, setExtendVote] = useState('')
   const [error, setError] = useState('')
+  const [openMealId, setOpenMealId] = useState<string | null>(null)
+  const [addingId, setAddingId] = useState<string | null>(null)
 
   const reportError = useCallback((message: string) => {
     setError(message)
   }, [])
+
+  function closeMeal() {
+    setOpenMealId(null)
+  }
 
   async function load() {
     const [next, published, people] = await Promise.all([
@@ -62,6 +71,13 @@ export function HomePage() {
       setError(err instanceof Error ? err.message : 'Could not update the round.')
       return false
     }
+  }
+
+  async function addMealToPot(meal: Meal) {
+    setAddingId(meal.id)
+    const ok = await run('suggest', { meal_ids: [meal.id], new_names: [] })
+    setAddingId(null)
+    return ok
   }
 
   async function startRound(event: FormEvent) {
@@ -102,6 +118,7 @@ export function HomePage() {
   const round = bundle.round
   const canStart = !round
   const planning = isResultsPlanningStatus(round?.status)
+  const potOpen = round?.status === 'suggesting'
 
   return (
     <section className="stack">
@@ -113,7 +130,7 @@ export function HomePage() {
           <div className="card stack">
             <p><strong>Dates:</strong> {formatDates(bundle.dates)}</p>
             <p><strong>Stage:</strong> {stageLabel(round.status)}</p>
-            {round.status === 'suggesting' ? <p><strong>Deadline:</strong> Suggestions close {formatChicago(round.suggest_closes_at)} Central</p> : null}
+            {round.status === 'suggesting' ? <p><strong>Deadline:</strong> Suggestions close {formatChicago(round.suggest_closes_at)} Central. Thumbs stay open until voting closes {formatChicago(round.vote_closes_at)} Central.</p> : null}
             {round.status === 'voting' ? <p><strong>Deadline:</strong> Voting closes {formatChicago(round.vote_closes_at)} Central</p> : null}
           </div>
           {round.status === 'suggesting' ? (
@@ -121,6 +138,7 @@ export function HomePage() {
               bundle={bundle}
               profileId={profile?.id}
               isCook={isCook}
+              onOpenMeal={setOpenMealId}
               onReload={load}
               onError={reportError}
             />
@@ -130,6 +148,7 @@ export function HomePage() {
               bundle={bundle}
               profileId={profile?.id}
               isCook={isCook}
+              onOpenMeal={setOpenMealId}
               onReload={load}
               onError={reportError}
             />
@@ -139,6 +158,7 @@ export function HomePage() {
               bundle={bundle}
               voterCount={voterCount}
               isCook={isCook}
+              onOpenMeal={setOpenMealId}
               onReload={load}
               onError={reportError}
             />
@@ -212,7 +232,16 @@ export function HomePage() {
         </div>
       )}
 
-      <PublishedMenus menus={menus} isCook={isCook} onReload={load} onError={reportError} />
+      <PublishedMenus menus={menus} isCook={isCook} onOpenMeal={setOpenMealId} onReload={load} onError={reportError} />
+
+      <HomeRecipes
+        canAdd={potOpen}
+        addingId={addingId}
+        onOpen={setOpenMealId}
+        onAdd={(meal) => void addMealToPot(meal)}
+      />
+
+      {openMealId ? <MealDetailDialog mealId={openMealId} onClose={closeMeal} /> : null}
     </section>
   )
 }

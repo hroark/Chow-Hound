@@ -33,6 +33,19 @@ describe('round close rules', () => {
     })).toBe(true)
   })
 
+  it('accepts a thumbs vote while suggestions are still open', () => {
+    expect(canAcceptVote({
+      now: new Date('2026-12-27T20:00:00.000Z'),
+      voteClosesAt: voteCloses,
+      status: 'suggesting',
+    })).toBe(true)
+    expect(canAcceptVote({
+      now: voteCloses,
+      voteClosesAt: voteCloses,
+      status: 'suggesting',
+    })).toBe(false)
+  })
+
   it('rejects a new dinner once suggestions have closed', () => {
     expect(canAcceptSuggestion({
       now: new Date('2026-12-28T01:00:00.000Z'),

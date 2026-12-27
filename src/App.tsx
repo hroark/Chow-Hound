@@ -8,8 +8,6 @@ import { AccountPage } from './pages/AccountPage.tsx'
 import { AdminPage } from './pages/AdminPage.tsx'
 import { HistoryPage } from './pages/HistoryPage.tsx'
 import { HomePage } from './pages/HomePage.tsx'
-import { MealDetailPage } from './pages/MealDetailPage.tsx'
-import { MealsPage } from './pages/MealsPage.tsx'
 import { MessagesPage } from './pages/MessagesPage.tsx'
 import { SetupPage } from './pages/SetupPage.tsx'
 import { SignInPage } from './pages/SignInPage.tsx'
@@ -77,7 +75,7 @@ function Gate() {
 
   return (
     <div className={isAdmin ? 'app-shell theme-admin' : 'app-shell'}>
-      {offline ? <div className="banner offline">You are offline. The round, recipes, history, and messages need a network connection.</div> : null}
+      {offline ? <div className="banner offline">You are offline. The round, history, and messages need a network connection.</div> : null}
       <header className="topbar">
         <div className="brand-lockup">
           <BrandLogo size="header" />
@@ -91,8 +89,8 @@ function Gate() {
       <main>
         <Routes>
           <Route path="/" element={<HomePage />} />
-          <Route path="/recipes" element={<MealsPage />} />
-          <Route path="/meals/:id" element={<MealDetailPage />} />
+          <Route path="/recipes" element={<Navigate to="/" replace />} />
+          <Route path="/meals/:id" element={<Navigate to="/" replace />} />
           <Route path="/suggest" element={<Navigate to="/" replace />} />
           <Route path="/vote" element={<Navigate to="/" replace />} />
           <Route path="/results" element={<Navigate to="/" replace />} />
@@ -108,7 +106,6 @@ function Gate() {
       </main>
       <nav className="nav">
         <NavLink to="/" end>Home</NavLink>
-        <NavLink to="/recipes">Recipes</NavLink>
         <NavLink to="/history">History</NavLink>
         <NavLink to="/messages">Talk</NavLink>
         <NavLink to="/account">Account</NavLink>

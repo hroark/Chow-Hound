@@ -93,7 +93,7 @@ describe('home dinner round helpers', () => {
   })
 
   it('sends the old round routes back to Home', () => {
-    expect([...HOME_REDIRECT_PATHS]).toEqual(['/suggest', '/vote', '/results', '/plan', '/menu', '/suggestions'])
+    expect([...HOME_REDIRECT_PATHS]).toEqual(['/suggest', '/vote', '/results', '/plan', '/menu', '/suggestions', '/recipes'])
   })
 })
 

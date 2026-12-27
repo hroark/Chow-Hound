@@ -7,11 +7,13 @@ import { dishesForDinner, formatPlanDay, madeItAvailable, nightLabel, showPublis
 export function PublishedMenus({
   menus,
   isCook,
+  onOpenMeal,
   onReload,
   onError,
 }: {
   menus: RoundBundle[]
   isCook: boolean
+  onOpenMeal: (mealId: string) => void
   onReload: () => Promise<void>
   onError: (message: string) => void
 }) {
@@ -74,11 +76,20 @@ export function PublishedMenus({
               <div className="card stack" key={`${bundle.round?.id}-${night.planned_on}`}>
                 <h2>{formatPlanDay(night.planned_on)}</h2>
                 {showPublishedDinnerName(night.kind, dishes.length) ? (
-                  <p>{nightLabel(night.kind, dinner?.display_name)}</p>
+                  <p>
+                    {night.kind === 'dinner' && dishes.length > 1
+                      ? dishes.map((dish, index) => (
+                        <span key={dish.meal_id}>
+                          {index > 0 ? ' + ' : null}
+                          <button type="button" className="linkish" onClick={() => onOpenMeal(dish.meal_id)}>{dish.dish_name}</button>
+                        </span>
+                      ))
+                      : nightLabel(night.kind, dinner?.display_name)}
+                  </p>
                 ) : null}
                 {night.kind === 'dinner' ? dishes.map((dish) => (
                   <div className="meal" key={dish.meal_id}>
-                    <span>{dish.dish_name}</span>
+                    <button type="button" className="linkish" onClick={() => onOpenMeal(dish.meal_id)}>{dish.dish_name}</button>
                     {!showMadeIt ? null : madeToday.includes(dish.meal_id) ? (
                       <span className="muted">Made it today</span>
                     ) : (
@@ -93,6 +104,7 @@ export function PublishedMenus({
             <PublishedMenuCook
               bundle={bundle}
               today={today}
+              onOpenMeal={onOpenMeal}
               onReload={onReload}
               onError={onError}
             />

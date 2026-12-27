@@ -151,7 +151,26 @@ button, .button {
 }
 .tap { min-height: 44px; }
 label.tap { min-height: 44px; }
-.meal a { display: inline-flex; align-items: center; min-height: 44px; }
+.meal a, .meal button.linkish, button.linkish {
+  display: inline-flex; align-items: center; min-height: 44px;
+  background: transparent; color: var(--leaf); border: 0; padding: 0;
+  border-radius: 0; min-width: 0; text-align: left;
+}
+.dialog-backdrop {
+  position: fixed; inset: 0; z-index: 20;
+  background: rgba(30, 42, 36, 0.45);
+  display: grid; place-items: center;
+  padding: 1rem;
+  overflow: auto;
+}
+.dialog {
+  width: min(640px, 100%);
+  max-height: min(90dvh, 100%);
+  overflow: auto;
+  margin: 0;
+}
+.dialog-head { justify-content: space-between; }
+.dialog-head h2 { margin: 0; }
 button.secondary { background: var(--secondary); color: var(--ink); }
 button.danger { background: var(--danger); }
 button.warning {

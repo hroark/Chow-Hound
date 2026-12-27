@@ -8,16 +8,17 @@ export function RoundPlan({
   bundle,
   voterCount,
   isCook,
+  onOpenMeal,
   onReload,
   onError,
 }: {
   bundle: RoundBundle
   voterCount: number
   isCook: boolean
+  onOpenMeal: (mealId: string) => void
   onReload: () => Promise<void>
   onError: (message: string) => void
 }) {
-  const [picked, setPicked] = useState<Meal[]>([])
   const [newName, setNewName] = useState('')
   const ranked = rankedResults(bundle, voterCount)
 
@@ -72,10 +73,9 @@ export function RoundPlan({
           <div className="card stack">
             <h2>Add a dinner that was not suggested</h2>
             <MealSearch
-              picked={picked.map((meal) => meal.id)}
-              onToggle={(meal, checked) => setPicked((current) => checked ? [...current.filter((item) => item.id !== meal.id), meal] : current.filter((item) => item.id !== meal.id))}
+              onPick={(meal) => onOpenMeal(meal.id)}
+              onAdd={(meal: Meal) => void run('add_plan_dinner', { meal_ids: [meal.id], new_names: [] })}
             />
-            {picked.length > 0 ? <p>Picked: {picked.map((meal) => meal.name).join(', ')}</p> : null}
             <label>New dish name
               <input value={newName} onChange={(e) => setNewName(e.target.value)} />
             </label>
@@ -83,11 +83,10 @@ export function RoundPlan({
               type="button"
               className="secondary"
               onClick={() => void run('add_plan_dinner', {
-                meal_ids: picked.map((meal) => meal.id),
+                meal_ids: [],
                 new_names: newName.trim() ? [newName.trim()] : [],
               }).then((ok) => {
                 if (!ok) return
-                setPicked([])
                 setNewName('')
               })}
             >

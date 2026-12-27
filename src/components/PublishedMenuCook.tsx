@@ -15,17 +15,18 @@ import type { Meal } from '../lib/types.ts'
 export function PublishedMenuCook({
   bundle,
   today,
+  onOpenMeal,
   onReload,
   onError,
 }: {
   bundle: RoundBundle
   today: string
+  onOpenMeal: (mealId: string) => void
   onReload: () => Promise<void>
   onError: (message: string) => void
 }) {
   const roundId = bundle.round?.id
   const [drafts, setDrafts] = useState<Record<string, string>>({})
-  const [picked, setPicked] = useState<Meal[]>([])
   const [newName, setNewName] = useState('')
   const [confirmingClear, setConfirmingClear] = useState(false)
 
@@ -103,10 +104,9 @@ export function PublishedMenuCook({
           <div className="stack">
             <h3>Add a dinner that was not on this menu</h3>
             <MealSearch
-              picked={picked.map((meal) => meal.id)}
-              onToggle={(meal, checked) => setPicked((current) => checked ? [...current.filter((item) => item.id !== meal.id), meal] : current.filter((item) => item.id !== meal.id))}
+              onPick={(meal) => onOpenMeal(meal.id)}
+              onAdd={(meal: Meal) => void run('add_published_dinner', { meal_ids: [meal.id], new_names: [] })}
             />
-            {picked.length > 0 ? <p>Picked: {picked.map((meal) => meal.name).join(', ')}</p> : null}
             <label>New dish name
               <input value={newName} onChange={(event) => setNewName(event.target.value)} />
             </label>
@@ -114,11 +114,10 @@ export function PublishedMenuCook({
               type="button"
               className="secondary"
               onClick={() => void run('add_published_dinner', {
-                meal_ids: picked.map((meal) => meal.id),
+                meal_ids: [],
                 new_names: newName.trim() ? [newName.trim()] : [],
               }).then((ok) => {
                 if (!ok) return
-                setPicked([])
                 setNewName('')
               })}
             >
