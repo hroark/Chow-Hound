@@ -2,12 +2,14 @@ import { describe, expect, it } from 'vitest'
 import { cookedLabel } from '../src/lib/pages.ts'
 import {
   formatPlanDay,
+  formatPlanDayCell,
   HOME_REDIRECT_PATHS,
   isResultsPlanningStatus,
   madeItAvailable,
   menuStillVisible,
   openPublishedMenus,
   POT_REMOVE_CONFIRM,
+  selectedNightsLabel,
   showPublishedDinnerName,
   stageLabel,
   togglePickedDate,
@@ -75,6 +77,10 @@ describe('home dinner round helpers', () => {
     expect(togglePickedDate(['2026-12-29'], '2026-12-28')).toEqual(['2026-12-28', '2026-12-29'])
     expect(togglePickedDate(['2026-12-28', '2026-12-29'], '2026-12-28')).toEqual(['2026-12-29'])
     expect(togglePickedDate(['2026-12-28'], '')).toEqual(['2026-12-28'])
+    expect(formatPlanDayCell('2026-12-28')).toEqual({ weekday: 'Mon', day: '28' })
+    expect(selectedNightsLabel(0)).toBe('0 nights selected')
+    expect(selectedNightsLabel(1)).toBe('1 night selected')
+    expect(selectedNightsLabel(3)).toBe('3 nights selected')
   })
 
   it('treats results, planning, and an empty Pot as one Home stage', () => {

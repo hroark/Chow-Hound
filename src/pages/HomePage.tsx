@@ -8,9 +8,11 @@ import { getSupabase, invokeFunction } from '../lib/supabase.ts'
 import {
   formatDates,
   formatPlanDay,
+  formatPlanDayCell,
   isResultsPlanningStatus,
   loadCurrentRound,
   loadPublishedMenus,
+  selectedNightsLabel,
   stageLabel,
   togglePickedDate,
   upcomingChicagoDates,
@@ -173,19 +175,26 @@ export function HomePage() {
         <form className="card stack" onSubmit={(event) => void startRound(event)}>
           <h2>Start a round</h2>
           <p className="muted">Tap a night to plan it. Tap again to remove it.</p>
+          <h3>Which nights need dinner? (next 2 weeks)</h3>
           <div className="date-picks">
-            {planDays.map((date) => (
-              <button
-                type="button"
-                key={date}
-                className={dates.includes(date) ? 'picked' : 'secondary'}
-                aria-pressed={dates.includes(date)}
-                onClick={() => setDates((current) => togglePickedDate(current, date))}
-              >
-                {formatPlanDay(date)}
-              </button>
-            ))}
+            {planDays.map((date) => {
+              const cell = formatPlanDayCell(date)
+              return (
+                <button
+                  type="button"
+                  key={date}
+                  className={dates.includes(date) ? 'picked' : 'secondary'}
+                  aria-pressed={dates.includes(date)}
+                  aria-label={formatPlanDay(date)}
+                  onClick={() => setDates((current) => togglePickedDate(current, date))}
+                >
+                  <span>{cell.weekday}</span>
+                  <span>{cell.day}</span>
+                </button>
+              )
+            })}
           </div>
+          <p className="muted">{selectedNightsLabel(dates.length)}</p>
           {dates.length === 0 ? <p className="muted">Choose each night to plan.</p> : null}
           <label>Suggestion deadline
             <input type="datetime-local" value={suggestCloses} onChange={(e) => setSuggestCloses(e.target.value)} />

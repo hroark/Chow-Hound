@@ -134,8 +134,23 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
   text-align: center; text-decoration: none;
   background: var(--accent); color: var(--accent-ink);
 }
-.date-picks { display: flex; flex-wrap: wrap; gap: 0.35rem; }
-.date-picks button { background: var(--secondary); color: var(--ink); }
+.date-picks {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0.25rem;
+}
+.date-picks button {
+  background: var(--secondary);
+  color: var(--ink);
+  min-width: 0;
+  width: 100%;
+  padding: 0.3rem 0.1rem;
+  border-radius: 12px;
+  flex-direction: column;
+  gap: 0.05rem;
+  font-size: 0.72rem;
+  line-height: 1.15;
+}
 .date-picks button.picked { background: var(--leaf); color: white; }
 .cook-controls { margin-top: 0.4rem; }
 .cook-controls summary {

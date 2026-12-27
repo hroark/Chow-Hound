@@ -146,6 +146,19 @@ export function formatPlanDay(ymd: string): string {
   }).format(new Date(Date.UTC(year, month - 1, day)))
 }
 
+export function formatPlanDayCell(ymd: string): { weekday: string; day: string } {
+  const [year, month, day] = ymd.split('-').map(Number)
+  const date = new Date(Date.UTC(year, month - 1, day))
+  return {
+    weekday: new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone: 'UTC' }).format(date),
+    day: String(day),
+  }
+}
+
+export function selectedNightsLabel(count: number): string {
+  return count === 1 ? '1 night selected' : `${count} nights selected`
+}
+
 export function isResultsPlanningStatus(status: DinnerRound['status'] | undefined): boolean {
   return status === 'results' || status === 'planning' || status === 'empty'
 }
