@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { cookedLabel } from '../src/lib/pages.ts'
 import { HOME_REDIRECT_PATHS, mealIdsInPot, POT_REMOVE_CONFIRM, rankedResults, roundIsOpen, timeLeftLabel, type RoundBundle } from '../src/lib/round.ts'
-import { validateEndTime, validateRemoveDinner } from '../src/shared/menu.ts'
+import { cleanFreeFormMeal, noteUrl, validateEndTime, validateFreeFormMeal, validateRemoveDinner } from '../src/shared/menu.ts'
 
 const now = new Date('2026-12-28T18:00:00Z')
 const endsAt = '2026-12-30T21:30:00Z'
 
 function bundle(status: 'suggesting' | 'results' = 'suggesting'): RoundBundle {
   const dinner = (id: string, name: string) => ({
-    id, round_id: 'r', suggested_by: 'u1', display_name: name, dish_key: id, from_pot: true, created_at: endsAt,
+    id, round_id: 'r', suggested_by: 'u1', display_name: name, dish_key: id, from_pot: true, note: null, created_at: endsAt,
   })
   return {
     round: {
@@ -76,4 +76,23 @@ it('counts all cooked records, including zero', () => {
   expect(cookedLabel(0)).toBe('Cooked 0 times')
   expect(cookedLabel(1)).toBe('Cooked 1 time')
   expect(cookedLabel(4)).toBe('Cooked 4 times')
+})
+
+describe('meals typed by hand', () => {
+  it('needs only a name, and tidies the name and note', () => {
+    expect(cleanFreeFormMeal('  Sheet  pan gnocchi ', '  ')).toEqual({ name: 'Sheet pan gnocchi', note: null })
+    expect(cleanFreeFormMeal('Pho', ' Joy of Cooking, p. 80 ')).toEqual({ name: 'Pho', note: 'Joy of Cooking, p. 80' })
+    expect(validateFreeFormMeal(cleanFreeFormMeal('Pho', undefined))).toBeNull()
+    expect(validateFreeFormMeal(cleanFreeFormMeal('  ', 'note'))).toBe('Type a meal name.')
+    expect(validateFreeFormMeal(cleanFreeFormMeal('x'.repeat(121), ''))).toContain('meal name')
+    expect(validateFreeFormMeal(cleanFreeFormMeal('Pho', 'x'.repeat(501)))).toContain('note')
+  })
+
+  it('links a note only when it is a web address', () => {
+    expect(noteUrl('https://example.com/pho')).toBe('https://example.com/pho')
+    expect(noteUrl('Joy of Cooking')).toBeNull()
+    expect(noteUrl('see https://example.com')).toBeNull()
+    expect(noteUrl('javascript:alert(1)')).toBeNull()
+    expect(noteUrl(null)).toBeNull()
+  })
 })

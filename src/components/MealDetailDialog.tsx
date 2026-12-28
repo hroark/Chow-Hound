@@ -95,14 +95,18 @@ export function MealDetailDialog({
             {!meal.is_archived ? <button type="button" onClick={() => void madeIt()}>Made it</button> : <p>This meal is archived.</p>}
             {message ? <p>{message}</p> : null}
             {error ? <p className="error">{error}</p> : null}
-            <div>
-              <h3>Ingredients</h3>
-              <pre className="plain">{meal.ingredients || 'No imported ingredients.'}</pre>
-            </div>
-            <div>
-              <h3>Directions</h3>
-              <pre className="plain">{meal.directions || 'No imported directions.'}</pre>
-            </div>
+            {meal.ingredients || meal.directions ? (
+              <>
+                <div>
+                  <h3>Ingredients</h3>
+                  <pre className="plain">{meal.ingredients || 'No imported ingredients.'}</pre>
+                </div>
+                <div>
+                  <h3>Directions</h3>
+                  <pre className="plain">{meal.directions || 'No imported directions.'}</pre>
+                </div>
+              </>
+            ) : null}
           </>
         )}
       </div>

@@ -2,10 +2,15 @@ import { handleOptions, jsonResponse } from '../_shared/cors.ts'
 import { errorResponse, requireAdmin, requireUser, ResponseError } from '../_shared/auth.ts'
 import { notifyUsers } from '../_shared/notify.ts'
 import { activeUserIds, closePot, type DinnerRound } from '../_shared/rounds.ts'
-import { dinnerDishKey, dinnerDisplayName, isPotOpen, isThumb } from '../_shared/vote.ts'
-import { validateClearRound, validateEndTime, validateRemoveDinner } from '../_shared/menu.ts'
-
-type DishInput = { meal_id?: string; name?: string }
+import { dinnerDishKey, isPotOpen, isThumb } from '../_shared/vote.ts'
+import {
+  cleanFreeFormMeal,
+  noteUrl,
+  validateClearRound,
+  validateEndTime,
+  validateFreeFormMeal,
+  validateRemoveDinner,
+} from '../_shared/menu.ts'
 
 Deno.serve(async (req) => {
   const options = handleOptions(req)
@@ -16,8 +21,10 @@ Deno.serve(async (req) => {
       round_id?: string
       ends_at?: string
       meal_ids?: string[]
+      name?: string
+      note?: string
+      /** Sent by app versions from before notes existed. */
       new_names?: string[]
-      dishes?: DishInput[]
       dinner_id?: string
       score?: number
     }
@@ -56,8 +63,22 @@ Deno.serve(async (req) => {
       if (!potOpen(round)) throw new ResponseError('The Pot is closed.', 400)
 
       if (body.action === 'suggest') {
-        const dishes = await resolveDishes(admin, body.meal_ids ?? [], body.new_names ?? [], body.dishes)
-        const dinner = await insertDinner(admin, round.id, profile.id, dishes)
+        const mealId = body.meal_ids?.[0]
+        if (mealId) {
+          const { data: meal } = await admin.from('meals').select('id, name, is_archived').eq('id', mealId).maybeSingle()
+          if (!meal || meal.is_archived) throw new ResponseError('Pick an active meal from the library.', 400)
+          return jsonResponse({ dinner: await insertDinner(admin, round.id, profile.id, { name: meal.name, note: null, mealId: meal.id }) })
+        }
+        const typed = cleanFreeFormMeal(body.name ?? body.new_names?.[0], body.note)
+        const typedError = validateFreeFormMeal(typed)
+        if (typedError) throw new ResponseError(typedError, 400)
+        // A typed name that is already a recipe uses that recipe instead of making a copy.
+        const existing = await findMealByName(admin, typed.name)
+        const dinner = await insertDinner(admin, round.id, profile.id, {
+          name: existing?.name ?? typed.name,
+          note: typed.note,
+          mealId: existing?.id ?? null,
+        })
         return jsonResponse({ dinner })
       }
 
@@ -177,6 +198,7 @@ Deno.serve(async (req) => {
         .select('id', { count: 'exact', head: true })
         .eq('round_id', round.id)
       if (!count) throw new ResponseError('Keep at least one meal before sharing the list.', 400)
+      await saveTypedMeals(admin, round.id)
       const { data: published, error } = await admin
         .from('dinner_rounds')
         .update({ status: 'published', published_at: new Date().toISOString() })
@@ -226,68 +248,58 @@ async function findRound(admin: Awaited<ReturnType<typeof requireUser>>['admin']
   return data as DinnerRound
 }
 
-async function resolveDishes(
-  admin: Awaited<ReturnType<typeof requireUser>>['admin'],
-  mealIds: string[],
-  newNames: string[],
-  dishes?: DishInput[],
-) {
-  const resolved: { meal_id: string; dish_name: string }[] = []
-  const inputs: DishInput[] = dishes && dishes.length > 0
-    ? dishes
-    : [
-      ...mealIds.map((meal_id) => ({ meal_id })),
-      ...newNames.map((name) => ({ name })),
-    ]
+type Admin = Awaited<ReturnType<typeof requireUser>>['admin']
 
-  for (const input of inputs) {
-    if (input.meal_id) {
-      const { data: meal } = await admin.from('meals').select('id, name, is_archived').eq('id', input.meal_id).maybeSingle()
-      if (!meal || meal.is_archived) throw new ResponseError('Pick an active meal from the library.', 400)
-      if (!resolved.some((row) => row.meal_id === meal.id)) {
-        resolved.push({ meal_id: meal.id, dish_name: meal.name })
-      }
-      continue
-    }
-    const name = input.name?.trim() ?? ''
-    if (!name) throw new ResponseError('A new dish only needs a name.', 400)
-    const meal = await findOrCreateMeal(admin, name)
-    if (!resolved.some((row) => row.meal_id === meal.id)) {
-      resolved.push({ meal_id: meal.id, dish_name: meal.name })
-    }
-  }
-
-  if (resolved.length === 0) throw new ResponseError('Add at least one dish to the dinner.', 400)
-  return resolved
-}
-
-async function findOrCreateMeal(
-  admin: Awaited<ReturnType<typeof requireUser>>['admin'],
-  name: string,
-) {
+async function findMealByName(admin: Admin, name: string): Promise<{ id: string; name: string } | null> {
   const escaped = name.replace(/[%_\\]/g, '\\$&')
-  const { data: meals } = await admin
+  const { data: meals, error } = await admin
     .from('meals')
-    .select('id, name, is_archived, created_at')
+    .select('id, name')
     .eq('is_archived', false)
     .ilike('name', escaped)
     .order('created_at')
     .limit(20)
-  const existing = (meals ?? []).find((meal) => meal.name.toLowerCase() === name.toLowerCase())
-  if (existing) return existing
-  const { data: created, error } = await admin.from('meals').insert({ name }).select('id, name, is_archived, created_at').single()
-  if (error || !created) throw error ?? new Error('Could not add that dish.')
-  return created
+  if (error) throw error
+  return (meals ?? []).find((meal) => meal.name.toLowerCase() === name.toLowerCase()) ?? null
+}
+
+/** Meals typed by hand become recipes only when they are still on the list the admin shares. */
+async function saveTypedMeals(admin: Admin, roundId: string) {
+  const { data: dinners, error } = await admin
+    .from('round_dinners')
+    .select('id, display_name, note, round_dinner_dishes(meal_id)')
+    .eq('round_id', roundId)
+  if (error) throw error
+  for (const dinner of dinners ?? []) {
+    if (dinner.round_dinner_dishes.length > 0) continue
+    let meal = await findMealByName(admin, dinner.display_name)
+    if (!meal) {
+      const { data: created, error: mealError } = await admin
+        .from('meals')
+        .insert({ name: dinner.display_name, source_text: dinner.note, source_url: noteUrl(dinner.note) })
+        .select('id, name')
+        .single()
+      if (mealError) throw mealError
+      meal = created
+    }
+    await insertDish(admin, dinner.id, meal!)
+  }
+}
+
+async function insertDish(admin: Admin, dinnerId: string, meal: { id: string; name: string }) {
+  const { error } = await admin
+    .from('round_dinner_dishes')
+    .insert({ dinner_id: dinnerId, meal_id: meal.id, dish_name: meal.name, sort_order: 0 })
+  if (error) throw error
 }
 
 async function insertDinner(
-  admin: Awaited<ReturnType<typeof requireUser>>['admin'],
+  admin: Admin,
   roundId: string,
   userId: string,
-  dishes: { meal_id: string; dish_name: string }[],
+  meal: { name: string; note: string | null; mealId: string | null },
 ) {
-  const dishKey = dinnerDishKey(dishes.map((dish) => dish.meal_id))
-  const displayName = dinnerDisplayName(dishes.map((dish) => dish.dish_name))
+  const dishKey = meal.mealId ? dinnerDishKey([meal.mealId]) : `name:${meal.name.toLowerCase()}`
   const { data: existing } = await admin
     .from('round_dinners')
     .select('id')
@@ -301,21 +313,14 @@ async function insertDinner(
     .insert({
       round_id: roundId,
       suggested_by: userId,
-      display_name: displayName,
+      display_name: meal.name,
       dish_key: dishKey,
+      note: meal.note,
       from_pot: true,
     })
     .select('*')
     .single()
-  if (error || !dinner) throw error ?? new Error('Could not add that dinner.')
-
-  await admin.from('round_dinner_dishes').insert(
-    dishes.map((dish, index) => ({
-      dinner_id: dinner.id,
-      meal_id: dish.meal_id,
-      dish_name: dish.dish_name,
-      sort_order: index,
-    })),
-  )
+  if (error || !dinner) throw error ?? new Error('Could not add that meal.')
+  if (meal.mealId) await insertDish(admin, dinner.id, { id: meal.mealId, name: meal.name })
   return dinner
 }

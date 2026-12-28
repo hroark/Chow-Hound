@@ -88,6 +88,8 @@ export type RoundDinner = {
   display_name: string
   dish_key: string
   from_pot: boolean
+  /** Cookbook, website, or other note on a meal typed by hand. */
+  note: string | null
   created_at: string
 }
 

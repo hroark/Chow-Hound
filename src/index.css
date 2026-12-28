@@ -210,6 +210,7 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
   padding: 0.6rem 0.9rem;
 }
 .in-pot { display: inline-flex; align-items: center; min-height: 44px; color: var(--leaf); font-weight: 600; }
+.meal-note { overflow-wrap: anywhere; }
 .add-typed { margin-top: 0.9rem; }
 .button.main-action, .main-action {
   display: inline-flex; align-items: center; justify-content: center;

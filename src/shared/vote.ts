@@ -26,10 +26,6 @@ export function dinnerDishKey(mealIds: string[]): string {
   return [...new Set(mealIds)].sort().join(',')
 }
 
-export function dinnerDisplayName(dishNames: string[]): string {
-  return dishNames.map((name) => name.trim()).filter(Boolean).join(' + ')
-}
-
 /** Reminder is one hour before the Pot closes. If that is before the round started, remind at the start. */
 export function reminderInstant(votingOpenedAt: Date, voteClosesAt: Date): Date {
   const oneHourBeforeClose = new Date(voteClosesAt.getTime() - 60 * 60 * 1000)

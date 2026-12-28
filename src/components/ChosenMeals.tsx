@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { ConfirmClearPublishedMenu } from './ConfirmClearPublishedMenu.tsx'
+import { MealNote } from './MealNote.tsx'
 import { fetchAllRows } from '../lib/pages.ts'
 import { getSupabase } from '../lib/supabase.ts'
 import { dishesForDinner, type RoundBundle } from '../lib/round.ts'
@@ -65,7 +66,10 @@ export function ChosenMeals({
       <div>
         {bundle.dinners.flatMap((dinner) => dishesForDinner(bundle, dinner.id).map((dish) => (
           <div className="meal" key={`${dinner.id}-${dish.meal_id}`}>
-            <button type="button" className="linkish" onClick={() => onOpenMeal(dish.meal_id)}>{dish.dish_name}</button>
+            <div>
+              <button type="button" className="linkish" onClick={() => onOpenMeal(dish.meal_id)}>{dish.dish_name}</button>
+              <MealNote note={dinner.note} />
+            </div>
             {madeToday.includes(dish.meal_id) ? (
               <span className="muted">Made it today</span>
             ) : (

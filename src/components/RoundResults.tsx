@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { ConfirmRemoveDinner } from './ConfirmRemoveDinner.tsx'
 import { DinnerName } from './DinnerName.tsx'
-import { rankedResults, type RoundBundle } from '../lib/round.ts'
+import { dishesForDinner, rankedResults, type RoundBundle } from '../lib/round.ts'
 
 /** The closed Pot: the admin removes what they will not make, then shares what is left. */
 export function RoundResults({
@@ -39,11 +39,12 @@ export function RoundResults({
               <div>
                 <DinnerName bundle={bundle} dinner={dinner} onOpenMeal={onOpenMeal} />
                 <div className="muted">👍 {row.up} · 👎 {row.down} · {row.none} no vote</div>
+                {isAdmin && dishesForDinner(bundle, dinner.id).length === 0 ? <div className="muted">New meal. Sharing the list saves it to the recipes.</div> : null}
               </div>
               {!isAdmin ? null : removingId === dinner.id ? (
                 <ConfirmRemoveDinner
                   dinnerName={dinner.display_name}
-                  onConfirm={() => void onAction('remove_dinner', { dinner_id: dinner.id }).then(() => setRemovingId(null))}
+                  onConfirm={() => void onAction('remove_dinner', { dinner_id: dinner.id }).then(() => setRemovingId((current) => (current === dinner.id ? null : current)))}
                   onCancel={() => setRemovingId(null)}
                 />
               ) : (
