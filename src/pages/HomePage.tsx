@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { ConfirmClearRound } from '../components/ConfirmClearRound.tsx'
 import { HomeRecipes } from '../components/HomeRecipes.tsx'
 import { MealDetailDialog } from '../components/MealDetailDialog.tsx'
 import { PublishedMenus } from '../components/PublishedMenus.tsx'
@@ -36,6 +37,8 @@ export function HomePage() {
   const [voteCloses, setVoteCloses] = useState('')
   const [extendSuggest, setExtendSuggest] = useState('')
   const [extendVote, setExtendVote] = useState('')
+  const [confirmingClear, setConfirmingClear] = useState(false)
+  const [clearing, setClearing] = useState(false)
   const [error, setError] = useState('')
   const [openMealId, setOpenMealId] = useState<string | null>(null)
   const [addingId, setAddingId] = useState<string | null>(null)
@@ -99,6 +102,13 @@ export function HomePage() {
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not start the round.')
     }
+  }
+
+  async function clearRound() {
+    setClearing(true)
+    const ok = await run('clear_round')
+    setClearing(false)
+    if (ok) setConfirmingClear(false)
   }
 
   function extend(kind: 'suggest' | 'vote') {
@@ -189,6 +199,21 @@ export function HomePage() {
                 ) : null}
               </div>
             </details>
+          ) : null}
+          {isCook ? (
+            <div className="card stack">
+              <h2>Start over</h2>
+              <p className="muted">Clear this round at any stage, then start a new one. Recipes and published menus stay.</p>
+              {confirmingClear ? (
+                <ConfirmClearRound
+                  busy={clearing}
+                  onConfirm={() => void clearRound()}
+                  onCancel={() => setConfirmingClear(false)}
+                />
+              ) : (
+                <button type="button" className="warning" onClick={() => setConfirmingClear(true)}>Clear round</button>
+              )}
+            </div>
           ) : null}
         </>
       ) : isCook && canStart ? (

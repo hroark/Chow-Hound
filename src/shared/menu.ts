@@ -17,6 +17,9 @@ export type PublishedNight = {
 export const CLEAR_PUBLISHED_MENU_CONFIRM =
   'Clear this whole published menu? Members will no longer see it on Home.'
 
+export const CLEAR_ROUND_CONFIRM =
+  'Clear this whole round? Its dates, suggested dinners, votes, and night choices are deleted for everyone. This cannot be undone.'
+
 export const PUBLISHED_NIGHT_KINDS: PublishedNightKind[] = [
   'dinner',
   'leftovers',
@@ -67,6 +70,16 @@ export function validatePublishedMenuActor(opts: {
 }): string | null {
   if (!opts.isCook) return 'Only the cook can change a published menu.'
   if (opts.status !== 'published') return 'Only a published menu can be changed.'
+  return null
+}
+
+export function validateClearRound(opts: {
+  isCook: boolean
+  status: string | undefined
+}): string | null {
+  if (!opts.isCook) return 'Only the cook can clear a round.'
+  if (!opts.status) return 'No dinner round is in progress.'
+  if (opts.status === 'published') return 'This menu is already published. Clear it from the published menu instead.'
   return null
 }
 

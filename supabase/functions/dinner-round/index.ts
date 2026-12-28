@@ -16,6 +16,7 @@ import {
 import {
   chicagoTodayYmd,
   isPublishedNightKind,
+  validateClearRound,
   validatePublishedMenuActor,
   validatePublishedNightChanges,
   type PublishedNightChange,
@@ -220,6 +221,21 @@ Deno.serve(async (req) => {
     }
 
     const round = await currentRound(admin, body.round_id)
+
+    if (body.action === 'clear_round') {
+      if (!body.round_id) throw new ResponseError('Choose the round to clear.', 400)
+      const clearError = validateClearRound({ isCook: profile.is_admin, status: round.status })
+      if (clearError) throw new ResponseError(clearError, 400)
+      const { data: cleared, error } = await admin
+        .from('dinner_rounds')
+        .delete()
+        .eq('id', round.id)
+        .neq('status', 'published')
+        .select('id')
+      if (error) throw error
+      if (!cleared || cleared.length === 0) throw new ResponseError('That round has changed. Reload and try again.', 400)
+      return jsonResponse({ ok: true })
+    }
 
     if (body.action === 'extend_suggest') {
       if (round.status !== 'suggesting' && round.status !== 'empty') {
