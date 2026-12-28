@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { ConfirmRemoveDinner } from './ConfirmRemoveDinner.tsx'
 import { DinnerName } from './DinnerName.tsx'
+import { FREE_FORM_NAME_MAX, FREE_FORM_NOTE_MAX } from '../shared/menu.ts'
 import { myVoteProgress, type RoundBundle } from '../lib/round.ts'
 
 /** The open Pot: everyone, including the admin, adds meals and votes at the same time. */
@@ -20,6 +21,8 @@ export function PotDinners({
   const [removingId, setRemovingId] = useState<string | null>(null)
   const [savingId, setSavingId] = useState<string | null>(null)
   const [newName, setNewName] = useState('')
+  const [newNote, setNewNote] = useState('')
+  const [addingTyped, setAddingTyped] = useState(false)
   const progress = myVoteProgress(bundle, profileId)
   const mine = new Map(bundle.votes.filter((vote) => vote.user_id === profileId).map((vote) => [vote.dinner_id, vote.score]))
 
@@ -31,7 +34,12 @@ export function PotDinners({
 
   async function addTyped(event: FormEvent) {
     event.preventDefault()
-    if (await onAction('suggest', { new_names: [newName.trim()] })) setNewName('')
+    setAddingTyped(true)
+    if (await onAction('suggest', { name: newName, note: newNote })) {
+      setNewName('')
+      setNewNote('')
+    }
+    setAddingTyped(false)
   }
 
   return (
@@ -64,7 +72,7 @@ export function PotDinners({
           {removingId === dinner.id ? (
             <ConfirmRemoveDinner
               dinnerName={dinner.display_name}
-              onConfirm={() => void onAction('remove_dinner', { dinner_id: dinner.id }).then(() => setRemovingId(null))}
+              onConfirm={() => void onAction('remove_dinner', { dinner_id: dinner.id }).then(() => setRemovingId((current) => (current === dinner.id ? null : current)))}
               onCancel={() => setRemovingId(null)}
             />
           ) : dinner.suggested_by === profileId || isAdmin ? (
@@ -73,10 +81,20 @@ export function PotDinners({
         </div>
       ))}
       <form className="stack add-typed" onSubmit={(event) => void addTyped(event)}>
-        <label>Not in the recipes? Type a meal name
-          <input value={newName} onChange={(event) => setNewName(event.target.value)} />
+        <h3>Not in the recipes?</h3>
+        <label>Meal name
+          <input value={newName} maxLength={FREE_FORM_NAME_MAX} onChange={(event) => setNewName(event.target.value)} />
         </label>
-        <button type="submit" className="secondary" disabled={!newName.trim()}>Add to the Pot</button>
+        <label>Note (optional)
+          <input
+            value={newNote}
+            maxLength={FREE_FORM_NOTE_MAX}
+            placeholder="Cookbook, website, or who makes it"
+            onChange={(event) => setNewNote(event.target.value)}
+          />
+        </label>
+        <button type="submit" className="secondary" disabled={addingTyped || !newName.trim()}>Add to the Pot</button>
+        <p className="muted">If it is chosen, it is saved to the recipes for next time.</p>
       </form>
     </div>
   )

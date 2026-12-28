@@ -32,3 +32,33 @@ export function validateClearRound(opts: {
   if (opts.status === 'published') return 'This list is already shared. Clear it from the shared list instead.'
   return null
 }
+
+export const FREE_FORM_NAME_MAX = 120
+export const FREE_FORM_NOTE_MAX = 500
+
+export type FreeFormMeal = { name: string; note: string | null }
+
+/** A meal typed by hand: a name, and an optional note such as a cookbook or website. */
+export function cleanFreeFormMeal(name: unknown, note: unknown): FreeFormMeal {
+  return {
+    name: typeof name === 'string' ? name.replace(/\s+/g, ' ').trim() : '',
+    note: typeof note === 'string' && note.trim() ? note.trim() : null,
+  }
+}
+
+export function validateFreeFormMeal(meal: FreeFormMeal): string | null {
+  if (!meal.name) return 'Type a meal name.'
+  if (meal.name.length > FREE_FORM_NAME_MAX) return `Keep the meal name under ${FREE_FORM_NAME_MAX + 1} characters.`
+  if (meal.note && meal.note.length > FREE_FORM_NOTE_MAX) return `Keep the note under ${FREE_FORM_NOTE_MAX + 1} characters.`
+  return null
+}
+
+/** Returns the note as a link only when the whole note is a web address. */
+export function noteUrl(note: string | null): string | null {
+  if (!note || !/^https?:\/\/\S+$/i.test(note)) return null
+  try {
+    return new URL(note).href
+  } catch {
+    return null
+  }
+}

@@ -63,7 +63,7 @@ export function HomeRecipes({
       </label>
       {error ? <p className="error">{error}</p> : null}
       {total === 0 && !query ? <p>No meals yet. The admin can add one or import from Recipe Keeper.</p> : null}
-      {total === 0 && query ? <p>No meals match that search.</p> : null}
+      {total === 0 && query ? <p>No meals match that search.{potOpen ? ' You can type it in under The Pot.' : ''}</p> : null}
       {meals.map((meal) => (
         <div className="meal" key={meal.id}>
           <div>
