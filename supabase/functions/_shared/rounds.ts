@@ -29,63 +29,32 @@ export async function potDinnerIds(admin: SupabaseClient, roundId: string): Prom
   return (data ?? []).map((row) => row.id)
 }
 
-export async function closeSuggestions(admin: SupabaseClient, roundId: string): Promise<DinnerRound> {
-  const { data: round, error } = await admin.from('dinner_rounds').select('*').eq('id', roundId).single()
-  if (error || !round) throw new Error('Round not found.')
-  if (round.status !== 'suggesting') return round as DinnerRound
-
-  const dinnerIds = await potDinnerIds(admin, roundId)
-  const now = new Date().toISOString()
-  if (dinnerIds.length === 0) {
-    const { data: empty } = await admin
-      .from('dinner_rounds')
-      .update({ status: 'empty', suggestions_closed_at: now })
-      .eq('id', roundId)
-      .select('*')
-      .single()
-    return empty as DinnerRound
-  }
-
-  const { data: voting } = await admin
-    .from('dinner_rounds')
-    .update({
-      status: 'voting',
-      suggestions_closed_at: now,
-      voting_opened_at: now,
-    })
-    .eq('id', roundId)
-    .select('*')
-    .single()
-
-  await notifyUsers(admin, {
-    userIds: await activeUserIds(admin),
-    roundId,
-    kind: 'vote_open',
-    title: 'Voting is open',
-    body: 'Vote thumbs up or thumbs down on each dinner.',
-    url: '/',
-  })
-  return voting as DinnerRound
+export async function adminUserIds(admin: SupabaseClient): Promise<string[]> {
+  const { data } = await admin.from('profiles').select('id').eq('is_active', true).eq('is_admin', true)
+  return (data ?? []).map((row) => row.id)
 }
 
-export async function closeVoting(admin: SupabaseClient, roundId: string): Promise<DinnerRound> {
-  const { data: round, error } = await admin.from('dinner_rounds').select('*').eq('id', roundId).single()
-  if (error || !round) throw new Error('Round not found.')
-  if (round.status !== 'voting') return round as DinnerRound
-
-  const { data: closed } = await admin
+export async function closePot(admin: SupabaseClient, roundId: string): Promise<DinnerRound> {
+  const { data: closed, error } = await admin
     .from('dinner_rounds')
-    .update({ status: 'results' })
+    .update({ status: 'results', suggestions_closed_at: new Date().toISOString() })
     .eq('id', roundId)
+    .eq('status', 'suggesting')
     .select('*')
-    .single()
+    .maybeSingle()
+  if (error) throw error
+  if (!closed) {
+    const { data: round } = await admin.from('dinner_rounds').select('*').eq('id', roundId).maybeSingle()
+    if (!round) throw new Error('Round not found.')
+    return round as DinnerRound
+  }
 
   await notifyUsers(admin, {
-    userIds: await activeUserIds(admin),
+    userIds: await adminUserIds(admin),
     roundId,
     kind: 'vote_results',
-    title: 'Results are ready',
-    body: 'See the ranked dinner scores.',
+    title: 'The Pot is closed',
+    body: 'Choose which meals to make.',
     url: '/',
   })
   return closed as DinnerRound

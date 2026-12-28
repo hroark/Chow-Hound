@@ -204,38 +204,18 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
 .offline { background: #ead7a4; color: #4d3b10; }
 :root[data-theme="admin"] .offline { background: #ead7a4; color: #4d3b10; }
 .error { color: var(--danger); }
+.error-sticky {
+  position: sticky; top: 0; z-index: 4;
+  background: var(--card); border: 1px solid var(--danger); border-radius: 12px;
+  padding: 0.6rem 0.9rem;
+}
+.in-pot { display: inline-flex; align-items: center; min-height: 44px; color: var(--leaf); font-weight: 600; }
+.add-typed { margin-top: 0.9rem; }
 .button.main-action, .main-action {
   display: inline-flex; align-items: center; justify-content: center;
   text-align: center; text-decoration: none;
   background: var(--accent); color: var(--accent-ink);
 }
-.date-picks {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 0.25rem;
-}
-.date-picks button {
-  background: var(--secondary);
-  color: var(--ink);
-  min-width: 0;
-  width: 100%;
-  padding: 0.3rem 0.1rem;
-  border-radius: 12px;
-  flex-direction: column;
-  gap: 0.05rem;
-  font-size: 0.72rem;
-  line-height: 1.15;
-}
-.date-picks button.picked { background: var(--leaf); color: white; }
-.cook-controls { margin-top: 0.4rem; }
-.cook-controls summary {
-  cursor: pointer;
-  font-weight: 600;
-  min-height: 44px;
-  display: flex;
-  align-items: center;
-}
-.cook-controls[open] summary { margin-bottom: 0.6rem; }
 .score { display: flex; gap: 0.35rem; }
 .score button { background: var(--secondary); color: var(--ink); }
 .score button.picked { background: var(--leaf); color: white; }

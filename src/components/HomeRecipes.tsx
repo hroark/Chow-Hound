@@ -5,15 +5,17 @@ import type { Meal } from '../lib/types.ts'
 const PAGE_SIZE = 20
 
 export function HomeRecipes({
-  canAdd,
+  potOpen,
+  inPot,
   addingId,
   onOpen,
   onAdd,
 }: {
-  canAdd: boolean
-  addingId?: string | null
+  potOpen: boolean
+  inPot: string[]
+  addingId: string | null
   onOpen: (mealId: string) => void
-  onAdd?: (meal: Meal) => void
+  onAdd: (meal: Meal) => void
 }) {
   const [meals, setMeals] = useState<Meal[]>([])
   const [query, setQuery] = useState('')
@@ -48,6 +50,7 @@ export function HomeRecipes({
   return (
     <div className="card stack">
       <h2>Recipes</h2>
+      <p className="muted">{potOpen ? 'Tap Add to put a recipe in the Pot.' : 'Add turns on when a round is open.'}</p>
       <label>Search
         <input
           value={query}
@@ -67,15 +70,18 @@ export function HomeRecipes({
             <button type="button" className="linkish" onClick={() => onOpen(meal.id)}>{meal.name}</button>
             {meal.is_favorite ? <div className="muted">Household favorite</div> : null}
           </div>
-          {canAdd && onAdd ? (
+          {inPot.includes(meal.id) ? (
+            <span className="in-pot">In the Pot</span>
+          ) : (
             <button
               type="button"
-              disabled={addingId === meal.id}
+              aria-label={`Add ${meal.name} to the Pot`}
+              disabled={!potOpen || addingId !== null}
               onClick={() => onAdd(meal)}
             >
-              Add
+              {addingId === meal.id ? 'Adding…' : 'Add'}
             </button>
-          ) : null}
+          )}
         </div>
       ))}
       {total > PAGE_SIZE ? (

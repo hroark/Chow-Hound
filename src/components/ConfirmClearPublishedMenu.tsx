@@ -11,8 +11,8 @@ export function ConfirmClearPublishedMenu({
     <div className="stack">
       <p>{CLEAR_PUBLISHED_MENU_CONFIRM}</p>
       <div className="row">
-        <button type="button" className="danger" onClick={onConfirm}>Clear menu</button>
-        <button type="button" className="secondary" onClick={onCancel}>Keep menu</button>
+        <button type="button" className="danger" onClick={onConfirm}>Clear list</button>
+        <button type="button" className="secondary" onClick={onCancel}>Keep list</button>
       </div>
     </div>
   )

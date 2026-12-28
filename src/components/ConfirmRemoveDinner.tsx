@@ -14,8 +14,8 @@ export function ConfirmRemoveDinner({
       <p>{POT_REMOVE_CONFIRM}</p>
       <p className="muted">{dinnerName}</p>
       <div className="row">
-        <button type="button" className="danger" onClick={onConfirm}>Remove dinner</button>
-        <button type="button" className="secondary" onClick={onCancel}>Keep dinner</button>
+        <button type="button" className="danger" onClick={onConfirm}>Remove meal</button>
+        <button type="button" className="secondary" onClick={onCancel}>Keep meal</button>
       </div>
     </div>
   )

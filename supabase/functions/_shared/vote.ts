@@ -30,7 +30,7 @@ export function dinnerDisplayName(dishNames: string[]): string {
   return dishNames.map((name) => name.trim()).filter(Boolean).join(' + ')
 }
 
-/** Reminder is one hour before the voting deadline. If that is before voting opened, remind at open. */
+/** Reminder is one hour before the Pot closes. If that is before the round started, remind at the start. */
 export function reminderInstant(votingOpenedAt: Date, voteClosesAt: Date): Date {
   const oneHourBeforeClose = new Date(voteClosesAt.getTime() - 60 * 60 * 1000)
   return oneHourBeforeClose.getTime() < votingOpenedAt.getTime()
@@ -49,21 +49,14 @@ export function shouldSendReminder(opts: {
   return opts.now.getTime() >= reminderInstant(opts.votingOpenedAt, opts.voteClosesAt).getTime()
 }
 
-export function shouldCloseSuggestions(opts: { now: Date; suggestClosesAt: Date }): boolean {
-  return opts.now.getTime() >= opts.suggestClosesAt.getTime()
+/** The Pot stays open until its end time, even if every person has voted. */
+export function shouldClosePot(opts: { now: Date; endsAt: Date }): boolean {
+  return opts.now.getTime() >= opts.endsAt.getTime()
 }
 
-/** Voting stays open until the deadline, even if every person has voted. */
-export function shouldCloseVoting(opts: { now: Date; voteClosesAt: Date }): boolean {
-  return opts.now.getTime() >= opts.voteClosesAt.getTime()
-}
-
-export function canAcceptVote(opts: { now: Date; voteClosesAt: Date; status: string }): boolean {
-  return (opts.status === 'suggesting' || opts.status === 'voting') && opts.now.getTime() < opts.voteClosesAt.getTime()
-}
-
-export function canAcceptSuggestion(opts: { now: Date; suggestClosesAt: Date; status: string }): boolean {
-  return opts.status === 'suggesting' && opts.now.getTime() < opts.suggestClosesAt.getTime()
+/** Adding meals and voting happen together, for as long as the Pot is open. */
+export function isPotOpen(opts: { now: Date; endsAt: Date; status: string | undefined }): boolean {
+  return opts.status === 'suggesting' && !shouldClosePot(opts)
 }
 
 export function scoreDinners(opts: {
