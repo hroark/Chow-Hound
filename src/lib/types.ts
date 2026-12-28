@@ -104,12 +104,3 @@ export type RoundVote = {
   score: -1 | 1
   updated_at: string
 }
-
-export type NightKind = 'dinner' | 'leftovers' | 'eating_out' | 'no_plan'
-
-export type RoundNight = {
-  round_id: string
-  planned_on: string
-  kind: NightKind | null
-  dinner_id: string | null
-}

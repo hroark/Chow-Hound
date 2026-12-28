@@ -1,89 +1,83 @@
-import { useState } from 'react'
+import { useState, type FormEvent } from 'react'
 import { ConfirmRemoveDinner } from './ConfirmRemoveDinner.tsx'
-import { invokeFunction } from '../lib/supabase.ts'
-import { dishesForDinner, myVoteProgress, potDinners, type RoundBundle } from '../lib/round.ts'
+import { DinnerName } from './DinnerName.tsx'
+import { myVoteProgress, type RoundBundle } from '../lib/round.ts'
 
+/** The open Pot: everyone, including the admin, adds meals and votes at the same time. */
 export function PotDinners({
   bundle,
   profileId,
-  isCook,
-  canVote,
+  isAdmin,
   onOpenMeal,
-  onReload,
-  onError,
+  onAction,
 }: {
   bundle: RoundBundle
   profileId: string | undefined
-  isCook: boolean
-  canVote: boolean
+  isAdmin: boolean
   onOpenMeal: (mealId: string) => void
-  onReload: () => Promise<void>
-  onError: (message: string) => void
+  onAction: (action: string, body?: Record<string, unknown>) => Promise<boolean>
 }) {
   const [removingId, setRemovingId] = useState<string | null>(null)
-  const dinners = potDinners(bundle.dinners)
+  const [savingId, setSavingId] = useState<string | null>(null)
+  const [newName, setNewName] = useState('')
   const progress = myVoteProgress(bundle, profileId)
-  const mine = Object.fromEntries(bundle.votes.filter((vote) => vote.user_id === profileId).map((vote) => [vote.dinner_id, vote.score]))
+  const mine = new Map(bundle.votes.filter((vote) => vote.user_id === profileId).map((vote) => [vote.dinner_id, vote.score]))
 
   async function vote(dinnerId: string, score: -1 | 1) {
-    onError('')
-    try {
-      await invokeFunction('dinner-round', { action: 'vote', round_id: bundle.round?.id, dinner_id: dinnerId, score })
-      await onReload()
-    } catch (err) {
-      onError(err instanceof Error ? err.message : 'Could not save that vote.')
-    }
+    setSavingId(dinnerId)
+    await onAction('vote', { dinner_id: dinnerId, score })
+    setSavingId(null)
   }
 
-  async function removeDinner(dinnerId: string) {
-    onError('')
-    try {
-      await invokeFunction('dinner-round', { action: 'remove_dinner', dinner_id: dinnerId })
-      setRemovingId(null)
-      await onReload()
-    } catch (err) {
-      onError(err instanceof Error ? err.message : 'Could not remove that dinner.')
-    }
+  async function addTyped(event: FormEvent) {
+    event.preventDefault()
+    if (await onAction('suggest', { new_names: [newName.trim()] })) setNewName('')
   }
 
   return (
     <div className="card">
       <h2>The Pot</h2>
-      {canVote ? <p className="muted">You can give a thumbs up or thumbs down and change it until voting closes.</p> : null}
-      {canVote ? <p>{progress.voted} of {progress.total} voted</p> : null}
-      {dinners.length === 0 ? <p>No dinners yet.</p> : null}
-      {dinners.map((dinner) => {
-        const dishes = dishesForDinner(bundle, dinner.id)
-        return (
-          <div className="meal" key={dinner.id}>
-            <div className="stack">
-              <strong>
-                {dishes.length === 0 ? dinner.display_name : dishes.map((dish, index) => (
-                  <span key={dish.meal_id}>
-                    {index > 0 ? ' + ' : null}
-                    <button type="button" className="linkish" onClick={() => onOpenMeal(dish.meal_id)}>{dish.dish_name}</button>
-                  </span>
-                ))}
-              </strong>
-              {canVote ? (
-                <div className="score">
-                  <button type="button" className={mine[dinner.id] === 1 ? 'picked' : ''} onClick={() => void vote(dinner.id, 1)}>Thumbs up</button>
-                  <button type="button" className={mine[dinner.id] === -1 ? 'picked' : ''} onClick={() => void vote(dinner.id, -1)}>Thumbs down</button>
-                </div>
-              ) : null}
+      {bundle.dinners.length === 0 ? (
+        <p>Nothing in the Pot yet. Tap Add next to a recipe below.</p>
+      ) : (
+        <p className="muted">You voted on {progress.voted} of {progress.total}. You can change a vote until the Pot closes.</p>
+      )}
+      {bundle.dinners.map((dinner) => (
+        <div className="meal" key={dinner.id}>
+          <div className="stack">
+            <DinnerName bundle={bundle} dinner={dinner} onOpenMeal={onOpenMeal} />
+            <div className="score" role="group" aria-label={`Vote on ${dinner.display_name}`}>
+              {([1, -1] as const).map((score) => (
+                <button
+                  type="button"
+                  key={score}
+                  className={mine.get(dinner.id) === score ? 'picked' : ''}
+                  aria-pressed={mine.get(dinner.id) === score}
+                  disabled={savingId === dinner.id}
+                  onClick={() => void vote(dinner.id, score)}
+                >
+                  {score === 1 ? '👍 Yes' : '👎 No'}
+                </button>
+              ))}
             </div>
-            {removingId === dinner.id ? (
-              <ConfirmRemoveDinner
-                dinnerName={dinner.display_name}
-                onConfirm={() => void removeDinner(dinner.id)}
-                onCancel={() => setRemovingId(null)}
-              />
-            ) : dinner.suggested_by === profileId || isCook ? (
-              <button type="button" className="secondary" onClick={() => setRemovingId(dinner.id)}>Remove</button>
-            ) : null}
           </div>
-        )
-      })}
+          {removingId === dinner.id ? (
+            <ConfirmRemoveDinner
+              dinnerName={dinner.display_name}
+              onConfirm={() => void onAction('remove_dinner', { dinner_id: dinner.id }).then(() => setRemovingId(null))}
+              onCancel={() => setRemovingId(null)}
+            />
+          ) : dinner.suggested_by === profileId || isAdmin ? (
+            <button type="button" className="secondary" aria-label={`Remove ${dinner.display_name}`} onClick={() => setRemovingId(dinner.id)}>Remove</button>
+          ) : null}
+        </div>
+      ))}
+      <form className="stack add-typed" onSubmit={(event) => void addTyped(event)}>
+        <label>Not in the recipes? Type a meal name
+          <input value={newName} onChange={(event) => setNewName(event.target.value)} />
+        </label>
+        <button type="submit" className="secondary" disabled={!newName.trim()}>Add to the Pot</button>
+      </form>
     </div>
   )
 }

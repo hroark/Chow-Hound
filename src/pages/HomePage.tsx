@@ -1,70 +1,68 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import { ConfirmClearRound } from '../components/ConfirmClearRound.tsx'
+import { ChosenMeals } from '../components/ChosenMeals.tsx'
 import { HomeRecipes } from '../components/HomeRecipes.tsx'
 import { MealDetailDialog } from '../components/MealDetailDialog.tsx'
-import { PublishedMenus } from '../components/PublishedMenus.tsx'
-import { RoundPlan } from '../components/RoundPlan.tsx'
-import { RoundSuggest } from '../components/RoundSuggest.tsx'
-import { RoundVote } from '../components/RoundVote.tsx'
+import { PotDinners } from '../components/PotDinners.tsx'
+import { RoundControls } from '../components/RoundControls.tsx'
+import { RoundResults } from '../components/RoundResults.tsx'
 import { useAuth } from '../auth/AuthProvider.tsx'
 import { getSupabase, invokeFunction } from '../lib/supabase.ts'
 import {
-  formatDates,
-  formatPlanDay,
-  formatPlanDayCell,
-  isResultsPlanningStatus,
+  loadChosenMeals,
   loadCurrentRound,
-  loadPublishedMenus,
-  selectedNightsLabel,
-  stageLabel,
-  togglePickedDate,
-  upcomingChicagoDates,
+  mealIdsInPot,
+  roundIsOpen,
+  timeLeftLabel,
   type RoundBundle,
 } from '../lib/round.ts'
 import { formatChicago } from '../shared/chicago.ts'
 import { parseChicagoDeadline } from '../shared/deadline.ts'
+import { validateEndTime } from '../shared/menu.ts'
 import type { Meal } from '../lib/types.ts'
+
+const REFRESH_MS = 30_000
 
 export function HomePage() {
   const { profile } = useAuth()
-  const isCook = Boolean(profile?.is_admin)
+  const isAdmin = Boolean(profile?.is_admin)
   const [bundle, setBundle] = useState<RoundBundle | null>(null)
-  const [menus, setMenus] = useState<RoundBundle[] | null>(null)
+  const [chosen, setChosen] = useState<RoundBundle | null>(null)
   const [voterCount, setVoterCount] = useState(0)
-  const [dates, setDates] = useState<string[]>([])
-  const planDays = upcomingChicagoDates()
-  const [suggestCloses, setSuggestCloses] = useState('')
-  const [voteCloses, setVoteCloses] = useState('')
-  const [extendSuggest, setExtendSuggest] = useState('')
-  const [extendVote, setExtendVote] = useState('')
-  const [confirmingClear, setConfirmingClear] = useState(false)
-  const [clearing, setClearing] = useState(false)
+  const [now, setNow] = useState(() => new Date())
+  const [endsAt, setEndsAt] = useState('')
+  const [starting, setStarting] = useState(false)
   const [error, setError] = useState('')
   const [openMealId, setOpenMealId] = useState<string | null>(null)
   const [addingId, setAddingId] = useState<string | null>(null)
 
-  const reportError = useCallback((message: string) => {
-    setError(message)
-  }, [])
-
-  function closeMeal() {
-    setOpenMealId(null)
-  }
-
-  async function load() {
-    const [next, published, people] = await Promise.all([
+  const load = useCallback(async () => {
+    const [current, shared, people] = await Promise.all([
       loadCurrentRound(),
-      loadPublishedMenus(),
+      loadChosenMeals(),
       getSupabase().from('profiles').select('id', { count: 'exact', head: true }).eq('is_active', true),
     ])
-    setBundle(next)
-    setMenus(published)
+    setBundle(current)
+    setChosen(shared)
     setVoterCount(people.count ?? 0)
-  }
+    setNow(new Date())
+  }, [])
 
-  useEffect(() => { void load().catch((err: unknown) => setError(err instanceof Error ? err.message : 'Could not load the round.')) }, [])
+  useEffect(() => {
+    void load().catch((err: unknown) => setError(err instanceof Error ? err.message : 'Could not load the round.'))
+    // Pick up other people's meals and the closing time without a manual reload.
+    const refresh = () => {
+      setNow(new Date())
+      if (document.visibilityState === 'visible') void load().catch(() => undefined)
+    }
+    const timer = window.setInterval(refresh, REFRESH_MS)
+    document.addEventListener('visibilitychange', refresh)
+    return () => {
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', refresh)
+    }
+  }, [load])
 
-  async function run(action: string, body: Record<string, unknown> = {}) {
+  async function run(action: string, body: Record<string, unknown> = {}): Promise<boolean> {
     setError('')
     try {
       await invokeFunction('dinner-round', { action, round_id: bundle?.round?.id, ...body })
@@ -76,197 +74,97 @@ export function HomePage() {
     }
   }
 
-  async function addMealToPot(meal: Meal) {
-    setAddingId(meal.id)
-    const ok = await run('suggest', { meal_ids: [meal.id], new_names: [] })
-    setAddingId(null)
-    return ok
+  async function runWithEnd(action: 'start' | 'set_end', local: string): Promise<boolean> {
+    try {
+      const iso = parseChicagoDeadline(local, 'end time')
+      const endError = validateEndTime(iso)
+      if (endError) throw new Error(endError)
+      return await run(action, { ends_at: iso })
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Choose the date and time the round ends.')
+      return false
+    }
   }
 
   async function startRound(event: FormEvent) {
     event.preventDefault()
-    if (dates.length === 0) {
-      setError('Choose the dates to plan.')
-      return
-    }
-    try {
-      const started = await run('start', {
-        dates,
-        suggest_closes_at: parseChicagoDeadline(suggestCloses, 'suggestion deadline'),
-        vote_closes_at: parseChicagoDeadline(voteCloses, 'voting deadline'),
-      })
-      if (!started) return
-      setDates([])
-      setSuggestCloses('')
-      setVoteCloses('')
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not start the round.')
-    }
+    setStarting(true)
+    if (await runWithEnd('start', endsAt)) setEndsAt('')
+    setStarting(false)
   }
 
-  async function clearRound() {
-    setClearing(true)
-    const ok = await run('clear_round')
-    setClearing(false)
-    if (ok) setConfirmingClear(false)
+  async function addMeal(meal: Meal) {
+    setAddingId(meal.id)
+    await run('suggest', { meal_ids: [meal.id] })
+    setAddingId(null)
   }
 
-  function extend(kind: 'suggest' | 'vote') {
-    try {
-      if (kind === 'suggest') {
-        void run('extend_suggest', { suggest_closes_at: parseChicagoDeadline(extendSuggest, 'suggestion deadline') })
-      } else {
-        void run('extend_vote', { vote_closes_at: parseChicagoDeadline(extendVote, 'voting deadline') })
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not extend the deadline.')
-    }
-  }
-
-  if (!bundle || !menus) return <p>{error || 'Loading the round…'}</p>
+  if (!bundle) return <p>{error || 'Loading the round…'}</p>
 
   const round = bundle.round
-  const canStart = !round
-  const planning = isResultsPlanningStatus(round?.status)
-  const potOpen = round?.status === 'suggesting'
+  const potOpen = roundIsOpen(round, now)
 
   return (
     <section className="stack">
       <h1>Dinner round</h1>
-      {error ? <p className="error">{error}</p> : null}
+      {error ? <p className="error error-sticky" role="alert">{error}</p> : null}
 
-      {round ? (
-        <>
-          <div className="card stack">
-            <p><strong>Dates:</strong> {formatDates(bundle.dates)}</p>
-            <p><strong>Stage:</strong> {stageLabel(round.status)}</p>
-            {round.status === 'suggesting' ? <p><strong>Deadline:</strong> Suggestions close {formatChicago(round.suggest_closes_at)} Central. Thumbs stay open until voting closes {formatChicago(round.vote_closes_at)} Central.</p> : null}
-            {round.status === 'voting' ? <p><strong>Deadline:</strong> Voting closes {formatChicago(round.vote_closes_at)} Central</p> : null}
-          </div>
-          {round.status === 'suggesting' ? (
-            <RoundSuggest
-              bundle={bundle}
-              profileId={profile?.id}
-              isCook={isCook}
-              onOpenMeal={setOpenMealId}
-              onReload={load}
-              onError={reportError}
-            />
-          ) : null}
-          {round.status === 'voting' ? (
-            <RoundVote
-              bundle={bundle}
-              profileId={profile?.id}
-              isCook={isCook}
-              onOpenMeal={setOpenMealId}
-              onReload={load}
-              onError={reportError}
-            />
-          ) : null}
-          {planning ? (
-            <RoundPlan
-              bundle={bundle}
-              voterCount={voterCount}
-              isCook={isCook}
-              onOpenMeal={setOpenMealId}
-              onReload={load}
-              onError={reportError}
-            />
-          ) : null}
-          {isCook && (round.status === 'suggesting' || round.status === 'empty' || round.status === 'voting') ? (
-            <details className="card cook-controls">
-              <summary>Cook controls</summary>
-              <div className="stack">
-                {round.status === 'suggesting' || round.status === 'empty' ? (
-                  <>
-                    <label>New suggestion deadline
-                      <input type="datetime-local" value={extendSuggest} onChange={(e) => setExtendSuggest(e.target.value)} />
-                    </label>
-                    <button type="button" className="secondary" onClick={() => extend('suggest')}>Extend suggestion deadline</button>
-                  </>
-                ) : null}
-                {round.status === 'suggesting' ? (
-                  <button type="button" onClick={() => void run('close_suggest')}>Close suggestions now</button>
-                ) : null}
-                {round.status === 'voting' ? (
-                  <>
-                    <label>New voting deadline
-                      <input type="datetime-local" value={extendVote} onChange={(e) => setExtendVote(e.target.value)} />
-                    </label>
-                    <button type="button" className="secondary" onClick={() => extend('vote')}>Extend voting deadline</button>
-                    <button type="button" onClick={() => void run('close_vote')}>Close voting now</button>
-                  </>
-                ) : null}
-              </div>
-            </details>
-          ) : null}
-          {isCook ? (
-            <div className="card stack">
-              <h2>Start over</h2>
-              <p className="muted">Clear this round at any stage, then start a new one. Recipes and published menus stay.</p>
-              {confirmingClear ? (
-                <ConfirmClearRound
-                  busy={clearing}
-                  onConfirm={() => void clearRound()}
-                  onCancel={() => setConfirmingClear(false)}
-                />
-              ) : (
-                <button type="button" className="warning" onClick={() => setConfirmingClear(true)}>Clear round</button>
-              )}
-            </div>
-          ) : null}
-        </>
-      ) : isCook && canStart ? (
-        <form className="card stack" onSubmit={(event) => void startRound(event)}>
-          <h2>Start a round</h2>
-          <p className="muted">Tap a night to plan it. Tap again to remove it.</p>
-          <h3>Which nights need dinner? (next 2 weeks)</h3>
-          <div className="date-picks">
-            {planDays.map((date) => {
-              const cell = formatPlanDayCell(date)
-              return (
-                <button
-                  type="button"
-                  key={date}
-                  className={dates.includes(date) ? 'picked' : 'secondary'}
-                  aria-pressed={dates.includes(date)}
-                  aria-label={formatPlanDay(date)}
-                  onClick={() => setDates((current) => togglePickedDate(current, date))}
-                >
-                  <span>{cell.weekday}</span>
-                  <span>{cell.day}</span>
-                </button>
-              )
-            })}
-          </div>
-          <p className="muted">{selectedNightsLabel(dates.length)}</p>
-          {dates.length === 0 ? <p className="muted">Choose each night to plan.</p> : null}
-          <label>Suggestion deadline
-            <input type="datetime-local" value={suggestCloses} onChange={(e) => setSuggestCloses(e.target.value)} />
-          </label>
-          <label>Voting deadline
-            <input type="datetime-local" value={voteCloses} onChange={(e) => setVoteCloses(e.target.value)} />
-          </label>
-          <button type="submit">Start round</button>
-        </form>
+      {!round ? (
+        isAdmin ? (
+          <form className="card stack" onSubmit={(event) => void startRound(event)}>
+            <h2>Start a round</h2>
+            <p className="muted">Everyone can add meals to the Pot and vote until the round ends.</p>
+            <label>Round ends (Central)
+              <input type="datetime-local" value={endsAt} onChange={(event) => setEndsAt(event.target.value)} required />
+            </label>
+            <button type="submit" disabled={starting}>Start round</button>
+          </form>
+        ) : (
+          <div className="card"><p>No round is open. The admin starts the next one.</p></div>
+        )
       ) : (
-        <div className="card stack">
-          <p><strong>Dates:</strong> None yet</p>
-          <p><strong>Stage:</strong> {stageLabel(undefined)}</p>
-          <p className="muted">Waiting for the cook to start a round.</p>
-        </div>
+        <>
+          <div className="card">
+            {potOpen ? (
+              <>
+                <p><strong>The Pot is open</strong> · {timeLeftLabel(round.vote_closes_at, now)}</p>
+                <p className="muted">Ends {formatChicago(round.vote_closes_at)} Central. Add meals and vote until then.</p>
+              </>
+            ) : (
+              <p><strong>The Pot is closed.</strong></p>
+            )}
+          </div>
+          {potOpen ? (
+            <PotDinners bundle={bundle} profileId={profile?.id} isAdmin={isAdmin} onOpenMeal={setOpenMealId} onAction={run} />
+          ) : round.status === 'suggesting' ? (
+            <div className="card"><p>Counting the votes. This takes up to a minute.</p></div>
+          ) : (
+            <RoundResults bundle={bundle} voterCount={voterCount} isAdmin={isAdmin} onOpenMeal={setOpenMealId} onAction={run} />
+          )}
+        </>
       )}
 
-      <PublishedMenus menus={menus} isCook={isCook} onOpenMeal={setOpenMealId} onReload={load} onError={reportError} />
+      {round && isAdmin ? (
+        <RoundControls
+          potOpen={round.status === 'suggesting'}
+          onSetEnd={(local) => runWithEnd('set_end', local)}
+          onAction={run}
+        />
+      ) : null}
+
+      {chosen ? (
+        <ChosenMeals bundle={chosen} isAdmin={isAdmin} onOpenMeal={setOpenMealId} onAction={run} onError={setError} />
+      ) : null}
 
       <HomeRecipes
-        canAdd={potOpen}
+        potOpen={potOpen}
+        inPot={round ? mealIdsInPot(bundle) : []}
         addingId={addingId}
         onOpen={setOpenMealId}
-        onAdd={(meal) => void addMealToPot(meal)}
+        onAdd={(meal) => void addMeal(meal)}
       />
 
-      {openMealId ? <MealDetailDialog mealId={openMealId} onClose={closeMeal} /> : null}
+      {openMealId ? <MealDetailDialog mealId={openMealId} onClose={() => setOpenMealId(null)} /> : null}
     </section>
   )
 }

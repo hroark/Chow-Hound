@@ -9,12 +9,12 @@ The main logo is `src/shared/Saucy Chow Hound Chef Logo.png`. The app badge is `
 ## What the app includes
 
 - First-run setup for three accounts, then email and password sign-in
-- A dinner round on Home: the cook starts dates and deadlines, anyone suggests dinners into the Pot, and while the Pot is open the household can also give thumbs up or thumbs down. After suggestions close, thumbs can still change until voting closes. Ranked scores and night choices appear together, and the cook publishes the menu. Before publish, the cook can clear the whole round at any stage and start over. After publish, the cook can change a future night and republish, or clear the whole menu. Today and past nights stay locked. Old Suggest, Vote, Results, Plan, Menu, Recipes, and meal-detail addresses open Home.
-- Recipe browsing on Home with search and paging. A recipe name opens a closable window with ingredients, directions, the rest of the meal detail, and Made it. While the Pot is open, Add next to a name puts that meal in the Pot. Household favorite stays a label. Admin is where a household favorite is marked.
+- A dinner round on Home: the admin picks an end date and time and starts the round. Until then everyone, the admin included, adds meals to the Pot and gives thumbs up or down. The admin can close the Pot early, change the end time, or reopen it. After it closes, the admin removes the meals they do not want to make and shares the rest. Meals are not assigned to days. The shared list stays on Home until the next one is shared. Old Suggest, Vote, Results, Plan, Menu, Recipes, and meal-detail addresses open Home.
+- Recipe browsing on Home with search and paging. A recipe name opens a closable window with ingredients, directions, the rest of the meal detail, and Made it. Every recipe has an Add button that puts it in the Pot. It is turned off when no round is open. Household favorite stays a label. Admin is where a household favorite is marked.
 - Made it, with a history screen limited to the last 30 America/Chicago days
 - Meal-only household messages
 - Manual Recipe Keeper zip import on the public site
-- Standard Web Push for round started, voting open, reminder, results, menu published, and an admin test
+- Standard Web Push for round started, voting reminder, Pot closed (admin), meals chosen, and an admin test
 - The app still works with notifications off
 
 ## Required secrets
@@ -62,7 +62,7 @@ Without those frontend values, `npm run dev` still starts and explains which nam
 Do these in the dashboard. Keep keys on your machine. Do not paste them into chat.
 
 1. Open the existing project named `chow-hound`. Do not use Firebase.
-2. In the SQL editor, run `supabase/migrations/20261226180000_phase1.sql`, then `supabase/migrations/20261226210000_connect.sql`, then `supabase/migrations/20261227120000_dinner_round.sql`, then `supabase/migrations/20261227180000_round_followup.sql`, then `supabase/migrations/20261227190000_open_published_menus.sql`.
+2. In the SQL editor, run `supabase/migrations/20261226180000_phase1.sql`, then `supabase/migrations/20261226210000_connect.sql`, then `supabase/migrations/20261227120000_dinner_round.sql`, then `supabase/migrations/20261227180000_round_followup.sql`, then `supabase/migrations/20261227190000_open_published_menus.sql`, then `supabase/migrations/20261228170000_pot_rounds.sql`.
 3. Confirm Storage has a private `import-zips` bucket that allows files of at least 64 MB so the 51 MB sample zip fits.
 4. Authentication → Providers: keep Email enabled. Turn off public sign-ups. First-run setup and the admin login create accounts through Edge Functions.
 5. Authentication → Sessions: leave JWT expiry at the default of about 1 hour. The app refreshes the session on use. If the plan offers an inactivity timeout, 90 days matches the household sliding sign-in.
@@ -99,4 +99,4 @@ Admin uploads a Recipe Keeper zip. The importer reads `recipes.html`, including 
 npm test
 ```
 
-Tests cover thumbs scoring, thumbs while suggestions are open, suggestion and voting deadlines, reminder timing, blank or invalid deadlines, published-menu visibility, showing every still-open published menu earliest first, cook edits to a future published night, locking today and past nights, clearing a published menu after confirmation, clearing an unpublished round, the Pot-remove confirmation, picking a date onto the round, treating results and planning as one Home stage, redirecting old round routes to Home, paged reads that do not stop at one page, import matching on `recipeId`, importing recipes that have no categories, ignoring images, rejecting non-admin import, zip-slip rejection, the 30-day history screen, frontend public-key names, and the function copies of shared modules.
+Tests cover thumbs scoring, the single end time, closing and reopening the Pot, who can remove a meal, reminder timing, blank or invalid end times, clearing a round, redirecting old round routes to Home, paged reads that do not stop at one page, import matching on `recipeId`, importing recipes that have no categories, ignoring images, rejecting non-admin import, zip-slip rejection, the 30-day history screen, frontend public-key names, and the function copies of shared modules.

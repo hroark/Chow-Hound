@@ -1,8 +1,8 @@
 import { handleOptions, jsonResponse } from '../_shared/cors.ts'
 import { errorResponse, privilegedKeys, requestCredential, serviceClient } from '../_shared/auth.ts'
 import { notifyUsers } from '../_shared/notify.ts'
-import { closeSuggestions, closeVoting, unfinishedVoterIds } from '../_shared/rounds.ts'
-import { reminderInstant, shouldCloseSuggestions, shouldCloseVoting, shouldSendReminder } from '../_shared/vote.ts'
+import { closePot, unfinishedVoterIds } from '../_shared/rounds.ts'
+import { shouldClosePot, shouldSendReminder } from '../_shared/vote.ts'
 import { closeSession } from '../_shared/votes.ts'
 
 Deno.serve(async (req) => {
@@ -16,35 +16,27 @@ Deno.serve(async (req) => {
     const admin = serviceClient()
     const now = new Date()
 
-    const { data: suggesting } = await admin.from('dinner_rounds').select('*').eq('status', 'suggesting')
-    for (const round of suggesting ?? []) {
-      if (shouldCloseSuggestions({ now, suggestClosesAt: new Date(round.suggest_closes_at) })) {
-        await closeSuggestions(admin, round.id)
+    const { data: open } = await admin.from('dinner_rounds').select('*').eq('status', 'suggesting')
+    for (const round of open ?? []) {
+      const endsAt = new Date(round.vote_closes_at)
+      if (shouldClosePot({ now, endsAt })) {
+        await closePot(admin, round.id)
+        continue
       }
-    }
-
-    const { data: voting } = await admin.from('dinner_rounds').select('*').eq('status', 'voting')
-    for (const round of voting ?? []) {
-      const voteClosesAt = new Date(round.vote_closes_at)
-      const votingOpenedAt = new Date(round.voting_opened_at ?? round.suggest_closes_at)
       if (shouldSendReminder({
         now,
-        votingOpenedAt,
-        voteClosesAt,
+        votingOpenedAt: new Date(round.voting_opened_at ?? round.created_at),
+        voteClosesAt: endsAt,
         alreadySent: false,
-      }) && now.getTime() >= reminderInstant(votingOpenedAt, voteClosesAt).getTime()) {
+      })) {
         await notifyUsers(admin, {
           userIds: await unfinishedVoterIds(admin, round.id),
           roundId: round.id,
           kind: 'vote_reminder',
           title: 'Voting reminder',
-          body: 'Finish voting on the dinners in the Pot.',
+          body: 'Finish voting on the meals in the Pot.',
           url: '/',
         })
-      }
-
-      if (shouldCloseVoting({ now, voteClosesAt })) {
-        await closeVoting(admin, round.id)
       }
     }
 
