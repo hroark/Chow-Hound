@@ -1,20 +1,23 @@
 import { useEffect, useState } from 'react'
 import { ConfirmClearPublishedMenu } from './ConfirmClearPublishedMenu.tsx'
 import { MealNote } from './MealNote.tsx'
+import { PrintMealList } from './PrintMealList.tsx'
 import { fetchAllRows } from '../lib/pages.ts'
 import { getSupabase } from '../lib/supabase.ts'
-import { dishesForDinner, type RoundBundle } from '../lib/round.ts'
+import { chosenMealList, type RoundBundle } from '../lib/round.ts'
 
 /** The shared list of meals to make. It has no days. */
 export function ChosenMeals({
   bundle,
   isAdmin,
+  canPrint,
   onOpenMeal,
   onAction,
   onError,
 }: {
   bundle: RoundBundle
   isAdmin: boolean
+  canPrint: boolean
   onOpenMeal: (mealId: string) => void
   onAction: (action: string, body?: Record<string, unknown>) => Promise<boolean>
   onError: (message: string) => void
@@ -22,6 +25,7 @@ export function ChosenMeals({
   const [madeToday, setMadeToday] = useState<string[]>([])
   const [confirmingClear, setConfirmingClear] = useState(false)
   const roundId = bundle.round?.id
+  const meals = chosenMealList(bundle)
 
   async function chicagoToday(): Promise<string> {
     const { data, error } = await getSupabase().rpc('chicago_today')
@@ -64,20 +68,21 @@ export function ChosenMeals({
     <div className="card stack">
       <h2>What we’re making</h2>
       <div>
-        {bundle.dinners.flatMap((dinner) => dishesForDinner(bundle, dinner.id).map((dish) => (
-          <div className="meal" key={`${dinner.id}-${dish.meal_id}`}>
+        {meals.map((meal) => (
+          <div className="meal" key={`${meal.dinnerId}-${meal.mealId}`}>
             <div>
-              <button type="button" className="linkish" onClick={() => onOpenMeal(dish.meal_id)}>{dish.dish_name}</button>
-              <MealNote note={dinner.note} />
+              <button type="button" className="linkish" onClick={() => onOpenMeal(meal.mealId)}>{meal.name}</button>
+              <MealNote note={meal.note} />
             </div>
-            {madeToday.includes(dish.meal_id) ? (
+            {madeToday.includes(meal.mealId) ? (
               <span className="muted">Made it today</span>
             ) : (
-              <button type="button" className="secondary" aria-label={`Made ${dish.dish_name}`} onClick={() => void madeIt(dish.meal_id, dish.dish_name)}>Made it</button>
+              <button type="button" className="secondary" aria-label={`Made ${meal.name}`} onClick={() => void madeIt(meal.mealId, meal.name)}>Made it</button>
             )}
           </div>
-        )))}
+        ))}
       </div>
+      {canPrint ? <PrintMealList meals={meals} sharedAt={bundle.round?.published_at ?? null} onError={onError} /> : null}
       {!isAdmin ? null : confirmingClear ? (
         <ConfirmClearPublishedMenu
           onConfirm={() => void onAction('clear_published_menu', { round_id: roundId }).then(() => setConfirmingClear(false))}

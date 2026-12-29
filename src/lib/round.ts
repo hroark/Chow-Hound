@@ -103,3 +103,21 @@ export const POT_REMOVE_CONFIRM = 'Remove this meal from the Pot? Its votes will
 export function dishesForDinner(bundle: RoundBundle, dinnerId: string): RoundDinnerDish[] {
   return bundle.dishes.filter((dish) => dish.dinner_id === dinnerId).sort((a, b) => a.sort_order - b.sort_order)
 }
+
+export type ChosenMeal = { dinnerId: string; mealId: string; name: string; note: string | null }
+
+/** The shared list in the order it is shown and printed. */
+export function chosenMealList(bundle: RoundBundle): ChosenMeal[] {
+  return bundle.dinners.flatMap((dinner) => dishesForDinner(bundle, dinner.id).map((dish) => ({
+    dinnerId: dinner.id,
+    mealId: dish.meal_id,
+    name: dish.dish_name,
+    note: dinner.note,
+  })))
+}
+
+/** The admin can print the shared list until a new round starts. */
+export function canPrintList(opts: { isAdmin: boolean; current: RoundBundle; chosen: RoundBundle | null }): boolean {
+  if (!opts.isAdmin || opts.current.round || !opts.chosen) return false
+  return chosenMealList(opts.chosen).length > 0
+}
