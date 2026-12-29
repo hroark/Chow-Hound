@@ -8,6 +8,7 @@ import { RoundResults } from '../components/RoundResults.tsx'
 import { useAuth } from '../auth/AuthProvider.tsx'
 import { getSupabase, invokeFunction } from '../lib/supabase.ts'
 import {
+  canPrintList,
   loadChosenMeals,
   loadCurrentRound,
   mealIdsInPot,
@@ -153,7 +154,14 @@ export function HomePage() {
       ) : null}
 
       {chosen ? (
-        <ChosenMeals bundle={chosen} isAdmin={isAdmin} onOpenMeal={setOpenMealId} onAction={run} onError={setError} />
+        <ChosenMeals
+          bundle={chosen}
+          isAdmin={isAdmin}
+          canPrint={canPrintList({ isAdmin, current: bundle, chosen })}
+          onOpenMeal={setOpenMealId}
+          onAction={run}
+          onError={setError}
+        />
       ) : null}
 
       <HomeRecipes

@@ -60,3 +60,12 @@ export function formatChicago(iso: string): string {
     minute: '2-digit',
   }).format(new Date(iso))
 }
+
+export function formatChicagoDate(iso: string): string {
+  return new Intl.DateTimeFormat('en-US', {
+    timeZone: HOUSEHOLD_TIME_ZONE,
+    month: 'long',
+    day: 'numeric',
+    year: 'numeric',
+  }).format(new Date(iso))
+}
