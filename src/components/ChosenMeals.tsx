@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { ConfirmClearPublishedMenu } from './ConfirmClearPublishedMenu.tsx'
 import { MealNote } from './MealNote.tsx'
-import { PrintMealList } from './PrintMealList.tsx'
+import { PrintLists } from './PrintLists.tsx'
 import { fetchAllRows } from '../lib/pages.ts'
 import { getSupabase } from '../lib/supabase.ts'
 import { chosenMealList, type RoundBundle } from '../lib/round.ts'
@@ -82,7 +82,7 @@ export function ChosenMeals({
           </div>
         ))}
       </div>
-      {canPrint ? <PrintMealList meals={meals} sharedAt={bundle.round?.published_at ?? null} onError={onError} /> : null}
+      {canPrint ? <PrintLists meals={meals} sharedAt={bundle.round?.published_at ?? null} onError={onError} /> : null}
       {!isAdmin ? null : confirmingClear ? (
         <ConfirmClearPublishedMenu
           onConfirm={() => void onAction('clear_published_menu', { round_id: roundId }).then(() => setConfirmingClear(false))}

@@ -256,7 +256,7 @@ pre.plain { white-space: pre-wrap; font-family: inherit; margin: 0; }
   h1 { font-size: 1.35rem; }
 }
 
-/* The admin's printed meal list replaces the whole app on paper. */
+/* The admin's printed meal or ingredient list replaces the whole app on paper. */
 .print-sheet { display: none; }
 @media print {
   html:has(.print-sheet), body:has(.print-sheet) { height: auto; overflow: visible; background: white; }
@@ -265,4 +265,6 @@ pre.plain { white-space: pre-wrap; font-family: inherit; margin: 0; }
   .print-sheet h1 { font-size: 24pt; margin: 0; }
   .print-sheet ul { list-style: none; margin: 1rem 0 0; padding: 0; }
   .print-sheet li { padding: 0.6rem 0; border-bottom: 1px solid #999; break-inside: avoid; overflow-wrap: anywhere; }
+  .print-sheet.compact { font-size: 12pt; }
+  .print-sheet.compact li { padding: 0.25rem 0; }
 }

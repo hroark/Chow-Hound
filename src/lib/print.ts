@@ -1,7 +1,51 @@
 import { formatChicagoDate } from '../shared/chicago.ts'
+import { combineIngredients } from '../shared/ingredients.ts'
 import type { ChosenMeal } from './round.ts'
 
-export const LIST_TITLE = 'What we’re making'
+export type PrintSheet = {
+  title: string
+  /** Lines under the title. */
+  intro: string[]
+  items: { name: string; note: string | null }[]
+  /** Ingredients print closer together than meals. */
+  compact: boolean
+  fileName: string
+}
+
+export type MealIngredients = { id: string; ingredients: string | null }
+
+const chosenOn = (sharedAt: string | null) => (sharedAt ? [`Chosen ${formatChicagoDate(sharedAt)}`] : [])
+
+export function mealSheet(meals: ChosenMeal[], sharedAt: string | null): PrintSheet {
+  return {
+    title: 'What we’re making',
+    intro: chosenOn(sharedAt),
+    items: meals.map(({ name, note }) => ({ name, note })),
+    compact: false,
+    fileName: 'meal-list',
+  }
+}
+
+/** One combined list for every chosen meal. Meals typed by hand have no ingredients, so the page names them. */
+export function ingredientSheet(meals: ChosenMeal[], details: MealIngredients[], sharedAt: string | null): PrintSheet {
+  const found = meals.map((meal) => ({
+    name: meal.name,
+    ingredients: details.find((detail) => detail.id === meal.mealId)?.ingredients?.trim() ?? '',
+  }))
+  const listed = found.filter((meal) => meal.ingredients)
+  const missing = found.filter((meal) => !meal.ingredients)
+  return {
+    title: 'Ingredients',
+    intro: [
+      ...chosenOn(sharedAt),
+      ...(listed.length > 0 ? [`For ${listed.map((meal) => meal.name).join('; ')}`] : []),
+      ...(missing.length > 0 ? [`No ingredients saved for ${missing.map((meal) => meal.name).join('; ')}`] : []),
+    ],
+    items: combineIngredients(listed.map((meal) => meal.ingredients)).map((name) => ({ name, note: null })),
+    compact: true,
+    fileName: 'ingredients',
+  }
+}
 
 // US Letter at 200 dots per inch.
 const PAGE = { width: 1700, height: 2200, margin: 130 }
@@ -41,12 +85,12 @@ export function wrapText(text: string, fits: (line: string) => boolean): string[
   return lines
 }
 
-export async function shareMealList(meals: ChosenMeal[], sharedAt: string | null): Promise<void> {
-  const pages = drawPages(meals, sharedAt)
+export async function shareSheet(sheet: PrintSheet): Promise<void> {
+  const pages = drawPages(sheet)
   const files = await Promise.all(pages.map(async (canvas, index) => {
     const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'))
     if (!blob) throw new Error('Could not prepare the list for printing.')
-    return new File([blob], `meal-list-${index + 1}.png`, { type: 'image/png' })
+    return new File([blob], `${sheet.fileName}-${index + 1}.png`, { type: 'image/png' })
   }))
   if (!navigator.canShare({ files })) throw new Error('This device cannot print from the app. Open Chow Hound in Safari to print.')
   try {
@@ -57,7 +101,7 @@ export async function shareMealList(meals: ChosenMeal[], sharedAt: string | null
   }
 }
 
-function drawPages(meals: ChosenMeal[], sharedAt: string | null): HTMLCanvasElement[] {
+function drawPages(sheet: PrintSheet): HTMLCanvasElement[] {
   const pages: HTMLCanvasElement[] = []
   const width = PAGE.width - PAGE.margin * 2
   let y = 0
@@ -90,19 +134,21 @@ function drawPages(meals: ChosenMeal[], sharedAt: string | null): HTMLCanvasElem
     }
   }
 
-  write([LIST_TITLE], TITLE_FONT, 90)
-  if (sharedAt) write([`Chosen ${formatChicagoDate(sharedAt)}`], TEXT_FONT, 54)
+  write([sheet.title], TITLE_FONT, 90)
+  for (const line of sheet.intro) write(wrap(line, TEXT_FONT), TEXT_FONT, 54)
   y += 40
 
-  for (const meal of meals) {
-    const name = wrap(meal.name, NAME_FONT)
-    const note = meal.note ? wrap(meal.note, TEXT_FONT) : []
-    const height = name.length * 56 + note.length * 50 + 50
+  const nameFont = sheet.compact ? TEXT_FONT : NAME_FONT
+  const gap = sheet.compact ? 24 : 50
+  for (const item of sheet.items) {
+    const name = wrap(item.name, nameFont)
+    const note = item.note ? wrap(item.note, TEXT_FONT) : []
+    const height = name.length * 56 + note.length * 50 + gap
     if (y + height > PAGE.height - PAGE.margin) ctx = newPage()
-    write(name, NAME_FONT, 56)
+    write(name, nameFont, 56)
     write(note, TEXT_FONT, 50)
-    ctx.fillRect(PAGE.margin, y + 14, width, 2)
-    y += 50
+    ctx.fillRect(PAGE.margin, y + (sheet.compact ? 0 : 14), width, 2)
+    y += gap
   }
   return pages
 }
