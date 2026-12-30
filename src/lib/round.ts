@@ -116,6 +116,12 @@ export function chosenMealList(bundle: RoundBundle): ChosenMeal[] {
   })))
 }
 
+/** When the Pot closed: at its end time, or earlier if the admin closed it by hand. */
+export function votingClosedAt(round: DinnerRound): string {
+  const closed = round.suggestions_closed_at
+  return closed && new Date(closed) < new Date(round.vote_closes_at) ? closed : round.vote_closes_at
+}
+
 /** The admin can print the shared list until a new round starts. */
 export function canPrintList(opts: { isAdmin: boolean; current: RoundBundle; chosen: RoundBundle | null }): boolean {
   if (!opts.isAdmin || opts.current.round || !opts.chosen) return false

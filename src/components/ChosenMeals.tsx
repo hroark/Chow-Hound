@@ -4,7 +4,7 @@ import { MealNote } from './MealNote.tsx'
 import { PrintLists } from './PrintLists.tsx'
 import { fetchAllRows } from '../lib/pages.ts'
 import { getSupabase } from '../lib/supabase.ts'
-import { chosenMealList, type RoundBundle } from '../lib/round.ts'
+import { chosenMealList, votingClosedAt, type RoundBundle } from '../lib/round.ts'
 
 /** The shared list of meals to make. It has no days. */
 export function ChosenMeals({
@@ -82,7 +82,7 @@ export function ChosenMeals({
           </div>
         ))}
       </div>
-      {canPrint ? <PrintLists meals={meals} sharedAt={bundle.round?.published_at ?? null} onError={onError} /> : null}
+      {canPrint ? <PrintLists meals={meals} votingClosedAt={bundle.round ? votingClosedAt(bundle.round) : null} onError={onError} /> : null}
       {!isAdmin ? null : confirmingClear ? (
         <ConfirmClearPublishedMenu
           onConfirm={() => void onAction('clear_published_menu', { round_id: roundId }).then(() => setConfirmingClear(false))}

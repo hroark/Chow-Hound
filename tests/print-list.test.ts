@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { wrapText } from '../src/lib/print.ts'
-import { canPrintList, chosenMealList, type RoundBundle } from '../src/lib/round.ts'
+import { mealSheet, wrapText } from '../src/lib/print.ts'
+import { canPrintList, chosenMealList, votingClosedAt, type RoundBundle } from '../src/lib/round.ts'
 import type { DinnerRound } from '../src/lib/types.ts'
 
 const none: RoundBundle = { round: null, dinners: [], dishes: [], votes: [] }
@@ -29,6 +29,14 @@ describe('printing the shared list', () => {
       ['Tacos', 'Tacos note'],
       ['Soup', 'Soup note'],
     ])
+  })
+
+  it('is headed with the Central date voting closed, whether it ran out or was closed early', () => {
+    const round = { ...bundle('published', []).round!, vote_closes_at: '2026-12-31T04:00:00Z' }
+    const title = (closed: string | null) => mealSheet([], votingClosedAt({ ...round, suggestions_closed_at: closed })).title
+    expect(title('2026-12-31T06:00:30Z')).toBe('Meal List - 12/30/2026')
+    expect(title('2026-12-29T18:00:00Z')).toBe('Meal List - 12/29/2026')
+    expect(title(null)).toBe('Meal List - 12/30/2026')
   })
 
   it('is for the admin, once a list is shared', () => {

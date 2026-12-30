@@ -61,10 +61,11 @@ export function formatChicago(iso: string): string {
   }).format(new Date(iso))
 }
 
-export function formatChicagoDate(iso: string): string {
+/** Such as 12/30/2026. */
+export function formatChicagoShortDate(iso: string): string {
   return new Intl.DateTimeFormat('en-US', {
     timeZone: HOUSEHOLD_TIME_ZONE,
-    month: 'long',
+    month: 'numeric',
     day: 'numeric',
     year: 'numeric',
   }).format(new Date(iso))
