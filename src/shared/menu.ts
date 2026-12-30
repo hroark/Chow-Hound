@@ -33,6 +33,18 @@ export function validateClearRound(opts: {
   return null
 }
 
+/** Only the newest shared list can go back to voting, and only while no other round is using the Pot. */
+export function validateReopenList(opts: {
+  status: string
+  isNewest: boolean
+  roundInProgress: boolean
+}): string | null {
+  if (opts.status !== 'published') return 'That list has not been shared.'
+  if (opts.roundInProgress) return 'A round is already in progress. Finish or clear it before reopening this list.'
+  if (!opts.isNewest) return 'Only the newest shared list can be reopened.'
+  return null
+}
+
 export const FREE_FORM_NAME_MAX = 120
 export const FREE_FORM_NOTE_MAX = 500
 

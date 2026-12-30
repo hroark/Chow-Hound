@@ -75,12 +75,12 @@ export function HomePage() {
     }
   }
 
-  async function runWithEnd(action: 'start' | 'set_end', local: string): Promise<boolean> {
+  async function runWithEnd(action: 'start' | 'set_end' | 'reopen_list', local: string, body: Record<string, unknown> = {}): Promise<boolean> {
     try {
       const iso = parseChicagoDeadline(local, 'end time')
       const endError = validateEndTime(iso)
       if (endError) throw new Error(endError)
-      return await run(action, { ends_at: iso })
+      return await run(action, { ...body, ends_at: iso })
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Choose the date and time the round ends.')
       return false
@@ -155,10 +155,13 @@ export function HomePage() {
 
       {chosen ? (
         <ChosenMeals
+          key={chosen.round?.id}
           bundle={chosen}
           isAdmin={isAdmin}
           canPrint={canPrintList({ isAdmin, current: bundle, chosen })}
+          canReopen={isAdmin && !round}
           onOpenMeal={setOpenMealId}
+          onReopen={(local) => runWithEnd('reopen_list', local, { round_id: chosen.round?.id })}
           onAction={run}
           onError={setError}
         />

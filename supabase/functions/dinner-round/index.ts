@@ -10,6 +10,7 @@ import {
   validateEndTime,
   validateFreeFormMeal,
   validateRemoveDinner,
+  validateReopenList,
 } from '../_shared/menu.ts'
 
 Deno.serve(async (req) => {
@@ -184,6 +185,53 @@ Deno.serve(async (req) => {
       // Let the reminder and the closing notice go out again for the new end time.
       await admin.from('notification_log').delete().eq('round_id', round.id).in('kind', ['vote_reminder', 'vote_results'])
       return jsonResponse({ round: updated })
+    }
+
+    // Undoes sharing: the newest list becomes the current Pot again, with the meals and votes it still has.
+    if (body.action === 'reopen_list') {
+      const { data: current, error: currentError } = await admin
+        .from('dinner_rounds')
+        .select('id')
+        .neq('status', 'published')
+        .maybeSingle()
+      if (currentError) throw currentError
+      const { data: newest, error: newestError } = await admin
+        .from('dinner_rounds')
+        .select('id')
+        .eq('status', 'published')
+        .order('published_at', { ascending: false, nullsFirst: false })
+        .limit(1)
+        .maybeSingle()
+      if (newestError) throw newestError
+      const reopenError = validateReopenList({
+        status: round.status,
+        isNewest: newest?.id === round.id,
+        roundInProgress: Boolean(current),
+      }) ?? validateEndTime(body.ends_at)
+      if (reopenError) throw new ResponseError(reopenError, 400)
+      const endsAt = new Date(body.ends_at!).toISOString()
+      const { data: reopened, error } = await admin
+        .from('dinner_rounds')
+        .update({
+          status: 'suggesting',
+          suggest_closes_at: endsAt,
+          vote_closes_at: endsAt,
+          suggestions_closed_at: null,
+          published_at: null,
+        })
+        .eq('id', round.id)
+        .eq('status', 'published')
+        .select('*')
+        .maybeSingle()
+      if (error) throw error
+      if (!reopened) throw new ResponseError('That list has changed. Reload and try again.', 400)
+      // Let the reminder, the closing notice, and the shared-list notice go out again.
+      await admin
+        .from('notification_log')
+        .delete()
+        .eq('round_id', round.id)
+        .in('kind', ['vote_reminder', 'vote_results', 'menu_published'])
+      return jsonResponse({ round: reopened })
     }
 
     if (body.action === 'close_pot') {
