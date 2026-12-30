@@ -1,13 +1,54 @@
-import { formatChicagoDate } from '../shared/chicago.ts'
+import { formatChicagoShortDate } from '../shared/chicago.ts'
+import { combineIngredients } from '../shared/ingredients.ts'
 import type { ChosenMeal } from './round.ts'
 
-export const LIST_TITLE = 'What we’re making'
+/** One printed list: an underlined heading, then a line per item with an open circle to check off by pen. */
+export type PrintSheet = {
+  title: string
+  boldTitle: boolean
+  items: { name: string; note: string | null }[]
+  /** Lines under the list. */
+  footer: string[]
+  fileName: string
+}
+
+export type MealIngredients = { id: string; ingredients: string | null }
+
+export function mealSheet(meals: ChosenMeal[], votingClosedAt: string | null): PrintSheet {
+  return {
+    title: votingClosedAt ? `Meal List - ${formatChicagoShortDate(votingClosedAt)}` : 'Meal List',
+    boldTitle: false,
+    items: meals.map(({ name, note }) => ({ name, note })),
+    footer: [],
+    fileName: 'meal-list',
+  }
+}
+
+/** One combined list for every chosen meal. Meals typed by hand have no ingredients, so the page names them at the end. */
+export function ingredientSheet(meals: ChosenMeal[], details: MealIngredients[]): PrintSheet {
+  const found = meals.map((meal) => ({
+    name: meal.name,
+    ingredients: details.find((detail) => detail.id === meal.mealId)?.ingredients?.trim() ?? '',
+  }))
+  const listed = found.filter((meal) => meal.ingredients)
+  const missing = found.filter((meal) => !meal.ingredients)
+  return {
+    title: 'Ingredient List',
+    boldTitle: true,
+    items: combineIngredients(listed.map((meal) => meal.ingredients)).map((name) => ({ name, note: null })),
+    footer: missing.length > 0 ? [`No ingredients saved for ${missing.map((meal) => meal.name).join('; ')}`] : [],
+    fileName: 'ingredients',
+  }
+}
 
 // US Letter at 200 dots per inch.
 const PAGE = { width: 1700, height: 2200, margin: 130 }
-const TITLE_FONT = '600 68px Georgia, serif'
-const NAME_FONT = '600 42px Georgia, serif'
-const TEXT_FONT = '38px Georgia, serif'
+const FAMILY = 'Calibri, Carlito, Helvetica, Arial, sans-serif'
+const TITLE_FONT = `46px ${FAMILY}`
+const TEXT_FONT = `40px ${FAMILY}`
+const NOTE_FONT = `34px ${FAMILY}`
+const CIRCLE_RADIUS = 16
+const INDENT = 64
 
 /**
  * A Chow Hound opened from the iPhone or iPad Home Screen. Recent iOS versions ignore
@@ -41,12 +82,12 @@ export function wrapText(text: string, fits: (line: string) => boolean): string[
   return lines
 }
 
-export async function shareMealList(meals: ChosenMeal[], sharedAt: string | null): Promise<void> {
-  const pages = drawPages(meals, sharedAt)
-  const files = await Promise.all(pages.map(async (canvas, index) => {
+export async function shareSheets(sheets: PrintSheet[]): Promise<void> {
+  const pages = sheets.flatMap((sheet) => drawPages(sheet).map((canvas, index) => ({ canvas, name: `${sheet.fileName}-${index + 1}.png` })))
+  const files = await Promise.all(pages.map(async ({ canvas, name }) => {
     const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'))
     if (!blob) throw new Error('Could not prepare the list for printing.')
-    return new File([blob], `meal-list-${index + 1}.png`, { type: 'image/png' })
+    return new File([blob], name, { type: 'image/png' })
   }))
   if (!navigator.canShare({ files })) throw new Error('This device cannot print from the app. Open Chow Hound in Safari to print.')
   try {
@@ -57,7 +98,7 @@ export async function shareMealList(meals: ChosenMeal[], sharedAt: string | null
   }
 }
 
-function drawPages(meals: ChosenMeal[], sharedAt: string | null): HTMLCanvasElement[] {
+function drawPages(sheet: PrintSheet): HTMLCanvasElement[] {
   const pages: HTMLCanvasElement[] = []
   const width = PAGE.width - PAGE.margin * 2
   let y = 0
@@ -78,31 +119,41 @@ function drawPages(meals: ChosenMeal[], sharedAt: string | null): HTMLCanvasElem
   }
 
   let ctx = newPage()
-  const wrap = (text: string, font: string) => {
+  const wrap = (text: string, font: string, indent = 0) => {
     ctx.font = font
-    return wrapText(text, (line) => ctx.measureText(line).width <= width)
+    return wrapText(text, (line) => ctx.measureText(line).width <= width - indent)
   }
-  const write = (lines: string[], font: string, lineHeight: number) => {
+  const write = (lines: string[], font: string, lineHeight: number, indent = 0) => {
     ctx.font = font
     for (const line of lines) {
-      ctx.fillText(line, PAGE.margin, y)
+      ctx.fillText(line, PAGE.margin + indent, y)
       y += lineHeight
     }
   }
 
-  write([LIST_TITLE], TITLE_FONT, 90)
-  if (sharedAt) write([`Chosen ${formatChicagoDate(sharedAt)}`], TEXT_FONT, 54)
+  const titleFont = sheet.boldTitle ? `700 ${TITLE_FONT}` : TITLE_FONT
+  write([sheet.title], titleFont, 54)
+  ctx.fillRect(PAGE.margin, y - 6, ctx.measureText(sheet.title).width, 4)
   y += 40
 
-  for (const meal of meals) {
-    const name = wrap(meal.name, NAME_FONT)
-    const note = meal.note ? wrap(meal.note, TEXT_FONT) : []
-    const height = name.length * 56 + note.length * 50 + 50
-    if (y + height > PAGE.height - PAGE.margin) ctx = newPage()
-    write(name, NAME_FONT, 56)
-    write(note, TEXT_FONT, 50)
-    ctx.fillRect(PAGE.margin, y + 14, width, 2)
-    y += 50
+  for (const item of sheet.items) {
+    const name = wrap(item.name, TEXT_FONT, INDENT)
+    const note = item.note ? wrap(item.note, NOTE_FONT, INDENT) : []
+    if (y + name.length * 48 + note.length * 42 + 6 > PAGE.height - PAGE.margin) ctx = newPage()
+    ctx.lineWidth = 3
+    ctx.beginPath()
+    ctx.arc(PAGE.margin + CIRCLE_RADIUS + 2, y + 19, CIRCLE_RADIUS, 0, Math.PI * 2)
+    ctx.stroke()
+    write(name, TEXT_FONT, 48, INDENT)
+    write(note, NOTE_FONT, 42, INDENT)
+    y += 6
+  }
+
+  if (sheet.footer.length > 0) {
+    const footer = sheet.footer.flatMap((line) => wrap(line, TEXT_FONT))
+    if (y + 30 + footer.length * 48 > PAGE.height - PAGE.margin) ctx = newPage()
+    else y += 30
+    write(footer, TEXT_FONT, 48)
   }
   return pages
 }
