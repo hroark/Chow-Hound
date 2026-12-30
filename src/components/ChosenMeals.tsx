@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { ConfirmClearPublishedMenu } from './ConfirmClearPublishedMenu.tsx'
 import { MealNote } from './MealNote.tsx'
 import { PrintLists } from './PrintLists.tsx'
+import { ReopenPot } from './ReopenPot.tsx'
 import { fetchAllRows } from '../lib/pages.ts'
 import { getSupabase } from '../lib/supabase.ts'
 import { chosenMealList, votingClosedAt, type RoundBundle } from '../lib/round.ts'
@@ -11,19 +12,24 @@ export function ChosenMeals({
   bundle,
   isAdmin,
   canPrint,
+  canReopen,
   onOpenMeal,
+  onReopen,
   onAction,
   onError,
 }: {
   bundle: RoundBundle
   isAdmin: boolean
   canPrint: boolean
+  canReopen: boolean
   onOpenMeal: (mealId: string) => void
+  onReopen: (local: string) => Promise<boolean>
   onAction: (action: string, body?: Record<string, unknown>) => Promise<boolean>
   onError: (message: string) => void
 }) {
   const [madeToday, setMadeToday] = useState<string[]>([])
   const [confirmingClear, setConfirmingClear] = useState(false)
+  const [reopening, setReopening] = useState(false)
   const roundId = bundle.round?.id
   const meals = chosenMealList(bundle)
 
@@ -83,6 +89,15 @@ export function ChosenMeals({
         ))}
       </div>
       {canPrint ? <PrintLists meals={meals} votingClosedAt={bundle.round ? votingClosedAt(bundle.round) : null} onError={onError} /> : null}
+      {!canReopen ? null : reopening ? (
+        <ReopenPot
+          hint="This list goes back to being the open Pot. Its meals and votes are kept, and everyone can add meals and vote until the new end time. Meals already removed do not come back."
+          onReopen={onReopen}
+          onCancel={() => setReopening(false)}
+        />
+      ) : (
+        <button type="button" className="secondary" onClick={() => setReopening(true)}>Reopen voting</button>
+      )}
       {!isAdmin ? null : confirmingClear ? (
         <ConfirmClearPublishedMenu
           onConfirm={() => void onAction('clear_published_menu', { round_id: roundId }).then(() => setConfirmingClear(false))}

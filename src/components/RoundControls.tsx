@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { ConfirmClearRound } from './ConfirmClearRound.tsx'
+import { ReopenPot } from './ReopenPot.tsx'
 
 /** Admin only: close the Pot now, move its end time, or start over. */
 export function RoundControls({
@@ -31,14 +32,21 @@ export function RoundControls({
     <div className="card stack">
       <h2>Admin controls</h2>
       {potOpen ? (
-        <button type="button" disabled={busy} onClick={() => void whileBusy(() => onAction('close_pot'))}>Close the Pot now</button>
-      ) : null}
-      <form className="stack" onSubmit={(event) => void saveEnd(event)}>
-        <label>New end time (Central)
-          <input type="datetime-local" value={endsAt} onChange={(event) => setEndsAt(event.target.value)} />
-        </label>
-        <button type="submit" className="secondary" disabled={busy || !endsAt}>{potOpen ? 'Change end time' : 'Reopen the Pot'}</button>
-      </form>
+        <>
+          <button type="button" disabled={busy} onClick={() => void whileBusy(() => onAction('close_pot'))}>Close the Pot now</button>
+          <form className="stack" onSubmit={(event) => void saveEnd(event)}>
+            <label>New end time (Central)
+              <input type="datetime-local" value={endsAt} onChange={(event) => setEndsAt(event.target.value)} />
+            </label>
+            <button type="submit" className="secondary" disabled={busy || !endsAt}>Change end time</button>
+          </form>
+        </>
+      ) : (
+        <ReopenPot
+          hint="Closed too soon? Pick a new end time to reopen the Pot. The meals and votes in it are kept."
+          onReopen={onSetEnd}
+        />
+      )}
       {confirmingClear ? (
         <ConfirmClearRound
           busy={busy}
