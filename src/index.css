@@ -157,20 +157,40 @@ label.tap { min-height: 44px; }
   border-radius: 0; min-width: 0; text-align: left;
 }
 .dialog-backdrop {
-  position: fixed; inset: 0; z-index: 20;
+  position: fixed; left: 0; right: 0; z-index: 20;
+  top: var(--vv-offset-top, 0px);
+  height: var(--vv-height, 100dvh);
   background: rgba(30, 42, 36, 0.45);
-  display: grid; place-items: center;
-  padding: 1rem;
-  overflow: auto;
+  display: flex; align-items: center; justify-content: center;
+  padding:
+    max(1rem, env(safe-area-inset-top))
+    max(1rem, env(safe-area-inset-right))
+    max(1rem, env(safe-area-inset-bottom))
+    max(1rem, env(safe-area-inset-left));
+  overflow: hidden;
 }
+html:has(.dialog-backdrop), body:has(.dialog-backdrop) { overscroll-behavior: none; }
+/* The window stays put and Close stays in view. Only the body scrolls, and only up and down. */
 .dialog {
-  width: min(640px, 100%);
-  max-height: min(90dvh, 100%);
-  overflow: auto;
-  margin: 0;
+  display: flex; flex-direction: column;
+  width: min(640px, 100%); max-height: 100%;
+  margin: 0; padding: 0;
+  overflow: hidden;
 }
-.dialog-head { justify-content: space-between; }
-.dialog-head h2 { margin: 0; }
+.dialog-head {
+  flex-shrink: 0; flex-wrap: nowrap; justify-content: space-between; align-items: start;
+  padding: 1rem; border-bottom: 1px solid var(--line);
+}
+.dialog-head h2 { margin: 0; min-width: 0; max-height: 30dvh; overflow-y: auto; overflow-wrap: anywhere; }
+.dialog-head button { flex-shrink: 0; }
+.dialog-body {
+  flex: 0 1 auto; min-height: 0;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 1rem;
+  overflow-x: hidden; overflow-y: auto;
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
+}
 button.secondary { background: var(--secondary); color: var(--ink); }
 button.danger { background: var(--danger); }
 button.warning {
@@ -260,7 +280,7 @@ pre.plain { white-space: pre-wrap; font-family: inherit; margin: 0; }
 .print-sheet { display: none; }
 @media print {
   html:has(.print-sheet), body:has(.print-sheet) { height: auto; overflow: visible; background: white; }
-  body:has(.print-sheet) #root { display: none; }
+  body:has(.print-sheet) #root, body:has(.print-sheet) .dialog-backdrop { display: none; }
   .print-sheet { display: block; color: black; font-size: 14pt; }
   .print-sheet h1 { font-size: 24pt; margin: 0; }
   .print-sheet ul { list-style: none; margin: 1rem 0 0; padding: 0; }
