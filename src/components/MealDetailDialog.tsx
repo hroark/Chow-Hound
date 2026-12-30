@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { cookedCounts, cookedLabel } from '../lib/pages.ts'
 import { getSupabase } from '../lib/supabase.ts'
 import type { Meal } from '../lib/types.ts'
@@ -68,10 +69,11 @@ export function MealDetailDialog({
     }
   }
 
-  return (
+  // Outside the app shell, because iPhones clip a fixed window to the scrolling page it sits in.
+  return createPortal(
     <div className="dialog-backdrop" onClick={onClose}>
       <div
-        className="dialog card stack"
+        className="dialog card"
         role="dialog"
         aria-modal="true"
         aria-labelledby="meal-detail-title"
@@ -81,35 +83,38 @@ export function MealDetailDialog({
           <h2 id="meal-detail-title">{meal?.name ?? 'Meal'}</h2>
           <button type="button" className="secondary" onClick={onClose}>Close</button>
         </div>
-        {!meal ? <p>{error || 'Loading meal…'}</p> : (
-          <>
-            <p className="muted">{cookedLabel(cooked)}</p>
-            {meal.is_favorite ? <p>Household favorite</p> : null}
-            {meal.rating !== null ? <p className="muted">Rating {meal.rating}</p> : null}
-            {meal.source_url ? <p><a href={meal.source_url} target="_blank" rel="noreferrer">{meal.source_text ?? meal.source_url}</a></p> : meal.source_text ? <p>{meal.source_text}</p> : null}
-            <p className="muted">
-              {[meal.servings, meal.prep_minutes !== null ? `Prep ${meal.prep_minutes} min` : null, meal.cook_minutes !== null ? `Cook ${meal.cook_minutes} min` : null]
-                .filter(Boolean)
-                .join(' · ')}
-            </p>
-            {!meal.is_archived ? <button type="button" onClick={() => void madeIt()}>Made it</button> : <p>This meal is archived.</p>}
-            {message ? <p>{message}</p> : null}
-            {error ? <p className="error">{error}</p> : null}
-            {meal.ingredients || meal.directions ? (
-              <>
-                <div>
-                  <h3>Ingredients</h3>
-                  <pre className="plain">{meal.ingredients || 'No imported ingredients.'}</pre>
-                </div>
-                <div>
-                  <h3>Directions</h3>
-                  <pre className="plain">{meal.directions || 'No imported directions.'}</pre>
-                </div>
-              </>
-            ) : null}
-          </>
-        )}
+        <div className="dialog-body stack">
+          {!meal ? <p>{error || 'Loading meal…'}</p> : (
+            <>
+              <p className="muted">{cookedLabel(cooked)}</p>
+              {meal.is_favorite ? <p>Household favorite</p> : null}
+              {meal.rating !== null ? <p className="muted">Rating {meal.rating}</p> : null}
+              {meal.source_url ? <p><a href={meal.source_url} target="_blank" rel="noreferrer">{meal.source_text ?? meal.source_url}</a></p> : meal.source_text ? <p>{meal.source_text}</p> : null}
+              <p className="muted">
+                {[meal.servings, meal.prep_minutes !== null ? `Prep ${meal.prep_minutes} min` : null, meal.cook_minutes !== null ? `Cook ${meal.cook_minutes} min` : null]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </p>
+              {!meal.is_archived ? <button type="button" onClick={() => void madeIt()}>Made it</button> : <p>This meal is archived.</p>}
+              {message ? <p>{message}</p> : null}
+              {error ? <p className="error">{error}</p> : null}
+              {meal.ingredients || meal.directions ? (
+                <>
+                  <div>
+                    <h3>Ingredients</h3>
+                    <pre className="plain">{meal.ingredients || 'No imported ingredients.'}</pre>
+                  </div>
+                  <div>
+                    <h3>Directions</h3>
+                    <pre className="plain">{meal.directions || 'No imported directions.'}</pre>
+                  </div>
+                </>
+              ) : null}
+            </>
+          )}
+        </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }
