@@ -39,8 +39,8 @@ export function PrintLists({
 
   const mealPage = mealSheet(meals, sharedAt)
   const ingredientPage = useMemo(
-    () => (details ? ingredientSheet(meals, details, sharedAt) : null),
-    [meals, details, sharedAt],
+    () => (details ? ingredientSheet(meals, details) : null),
+    [meals, details],
   )
   const sheet = showing === 'ingredients' && ingredientPage ? ingredientPage : mealPage
 
@@ -74,17 +74,18 @@ export function PrintLists({
       {ingredientPage?.items.length === 0 ? <p className="muted">These meals have no saved ingredients.</p> : null}
       {viaShareSheet ? <p className="muted">Choose Print in the window that opens, then pick the printer.</p> : null}
       {createPortal(
-        <div className={sheet.compact ? 'print-sheet compact' : 'print-sheet'}>
+        <div className={sheet.bulleted ? 'print-sheet bulleted' : 'print-sheet'}>
           <h1>{sheet.title}</h1>
           {sheet.intro.map((line) => <p key={line}>{line}</p>)}
           <ul>
             {sheet.items.map((item, index) => (
               <li key={`${index}-${item.name}`}>
-                {sheet.compact ? item.name : <strong>{item.name}</strong>}
+                {sheet.bulleted ? item.name : <strong>{item.name}</strong>}
                 {item.note ? <div>{item.note}</div> : null}
               </li>
             ))}
           </ul>
+          {sheet.footer.map((line) => <p key={line}>{line}</p>)}
         </div>,
         document.body,
       )}

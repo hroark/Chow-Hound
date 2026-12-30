@@ -55,12 +55,13 @@ describe('combining ingredients', () => {
 })
 
 describe('the printed ingredient page', () => {
-  it('names the meals it covers and the ones with no saved ingredients', () => {
+  it('combines the meals and names the ones with no saved ingredients', () => {
     const meals = ['Tacos', 'Soup', 'Typed meal'].map((name) => ({ dinnerId: name, mealId: name, name, note: null }))
     const sheet = ingredientSheet(meals, [
       { id: 'Tacos', ingredients: '1 onion' }, { id: 'Soup', ingredients: '2 onions' }, { id: 'Typed meal', ingredients: null },
-    ], null)
-    expect(sheet.intro).toEqual(['For Tacos; Soup', 'No ingredients saved for Typed meal'])
+    ])
+    expect(sheet.title).toBe('Ingredient List')
+    expect(sheet.footer).toEqual(['No ingredients saved for Typed meal'])
     expect(sheet.items.map((item) => item.name)).toEqual(['3 Onions'])
   })
 })
